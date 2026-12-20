@@ -1479,10 +1479,10 @@
   </script>
 
   <!-- Training module: the "📚 Training" link is shown only when the person has at least one course.
-       TRAINING_API_URL must match the one in training.html (test deployment until release). -->
+       TRAINING_API_URL must match the one in training.html (production deployment @209). -->
   <script>
     (function () {
-      const TRAINING_API_URL = 'https://script.google.com/macros/s/AKfycbyh0Rnu0Ki38eKHnkbDZYvHCWigEfyyrP_BTvv7uMpX1QsPZso6wTnP7Thgjd6zz7RbkA/exec';
+      const TRAINING_API_URL = 'https://script.google.com/macros/s/AKfycbycxV1B_IVQDl5dyEKqSFYhrWh1TYBw7wYmNtY8djyNfogep-WAk1EaDgyAlRGDcE4nZg/exec';
       const link = document.getElementById('trainingLink');
       const app = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       const initData = app ? (app.initData || '') : '';
