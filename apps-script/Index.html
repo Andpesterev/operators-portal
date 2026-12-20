@@ -30,6 +30,23 @@
     .op-name-container { display: flex; align-items: baseline; gap: 12px; flex-wrap: nowrap; }
     .op-name { font-weight: bold; font-size: 16px; color: #222; cursor: pointer; }
     .op-name:hover { color: #4A52F6; text-decoration: underline; }
+    /* Языки операторов */
+    .lang-tags { display: inline-flex; gap: 4px; vertical-align: middle; }
+    .lang-tag { display: inline-block; font-size: 10px; font-weight: bold; line-height: 1; padding: 3px 6px; border-radius: 8px; letter-spacing: 0.3px; border: 1px solid transparent; }
+    .lang-tag.lang-RU { background: #e3f2fd; color: #0d47a1; border-color: #90caf9; }
+    .lang-tag.lang-ES { background: #fff3e0; color: #bf360c; border-color: #ffcc80; }
+    .lang-tag.lang-EN { background: #f3e5f5; color: #6a1b9a; border-color: #ce93d8; }
+    .lang-tag.lang-none { background: #f5f5f5; color: #999; border-color: #e0e0e0; font-weight: normal; }
+    .lang-filter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0 0 0; font-size: 12px; }
+    .lang-filter-btn { width: auto; margin: 0; padding: 5px 10px; font-size: 12px; font-weight: bold; border-radius: 12px; cursor: pointer; background: #fff; color: #555; border: 1px solid #ccc; opacity: 0.75; }
+    .lang-filter-btn.on { opacity: 1; box-shadow: 0 0 0 2px rgba(0,0,0,0.08); }
+    .lang-filter-btn.on.lang-RU { background: #e3f2fd; color: #0d47a1; border-color: #1e88e5; }
+    .lang-filter-btn.on.lang-ES { background: #fff3e0; color: #bf360c; border-color: #fb8c00; }
+    .lang-filter-btn.on.lang-EN { background: #f3e5f5; color: #6a1b9a; border-color: #8e24aa; }
+    .lang-filter-reset { background: none; border: none; color: #4A52F6; font-size: 12px; cursor: pointer; padding: 0 4px; width: auto; margin: 0; text-decoration: underline; }
+    .lang-checks { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 6px 0; }
+    .lang-checks label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; cursor: pointer; }
+    .lang-checks input { width: auto; margin: 0; padding: 0; }
     .op-sub { font-size: 11px; color: #666; margin-top: 4px; line-height: 1.5; white-space: pre-line; }
     
     .est-payout-text { font-weight: bold; font-size: 15px; color: #1b5e20; white-space: nowrap; }
@@ -103,6 +120,13 @@
         <option value="ALL">All (Все)</option>
         <option value="INDIVIDUALS">Individuals (Без компании Invoice From)</option>
       </select>
+      <div class="lang-filter">
+        <span>Языки:</span>
+        <button type="button" class="lang-filter-btn lang-RU" data-lang="RU" onclick="toggleLangFilter('RU')">RU</button>
+        <button type="button" class="lang-filter-btn lang-ES" data-lang="ES" onclick="toggleLangFilter('ES')">ES</button>
+        <button type="button" class="lang-filter-btn lang-EN" data-lang="EN" onclick="toggleLangFilter('EN')">EN</button>
+        <button type="button" class="lang-filter-reset" onclick="resetLangFilter()" style="display:none;">сбросить</button>
+      </div>
     </div>
     <div class="card">
       <h2>
@@ -137,6 +161,13 @@
           <option value="NotActive">NotActive (Уволенные / Неактивные)</option>
           <option value="All">All (Все)</option>
         </select>
+      </div>
+      <div class="lang-filter" style="margin: -5px 0 15px 0;">
+        <span>Языки:</span>
+        <button type="button" class="lang-filter-btn lang-RU" data-lang="RU" onclick="toggleLangFilter('RU')">RU</button>
+        <button type="button" class="lang-filter-btn lang-ES" data-lang="ES" onclick="toggleLangFilter('ES')">ES</button>
+        <button type="button" class="lang-filter-btn lang-EN" data-lang="EN" onclick="toggleLangFilter('EN')">EN</button>
+        <button type="button" class="lang-filter-reset" onclick="resetLangFilter()" style="display:none;">сбросить</button>
       </div>
 
       <div id="operatorsList">
@@ -314,6 +345,12 @@ IBAN / SWIFT
         <option value="operator" selected>Оператор (Operator)</option>
         <option value="manager">Менеджер (Manager)</option>
       </select>
+      <label>Языки</label>
+      <div class="lang-checks">
+        <label><input type="checkbox" class="op-lang-cb" value="RU"> Русский</label>
+        <label><input type="checkbox" class="op-lang-cb" value="ES"> Испанский</label>
+        <label><input type="checkbox" class="op-lang-cb" value="EN"> Английский</label>
+      </div>
       <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
         <label style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <span>История ставок</span>
@@ -1183,6 +1220,7 @@ IBAN / SWIFT
       const amountsBadge = document.getElementById('amountsCountBadge');
 
       let filteredOps = currentOperators.filter(op => {
+        if (!matchesLangFilter_(op)) return false;
         let invFrom = String(op.invoiceFrom || 'individuals').trim().toLowerCase();
         if (filterVal === 'INDIVIDUALS') {
           return invFrom === '' || invFrom === '-' || invFrom === 'individuals' || invFrom.includes('individual');
@@ -1468,10 +1506,11 @@ IBAN / SWIFT
 
               let invoiceActionHtml = renderOperatorInvoiceAction(op);
 
-              html += '<div class="op-log-row" id="op-row-' + safeId + '">' +
+              html += '<div class="op-log-row" id="op-row-' + safeId + '" data-langs="' + getOpLangs_(op).join(',') + '"' + (matchesLangFilter_(op) ? '' : ' style="display:none;"') + '>' +
                 '<div class="op-header-flex">' +
                 '<div class="op-name-container" style="align-items: center; gap: 8px; flex-wrap: wrap;">' +
                 '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (op.name || 'Без имени') + '</div>' +
+                langTagsHtml_(op) +
                 '<span class="est-payout-text">' + estPay + ' $</span>' +
                 '<div class="op-invoice-action-container">' + invoiceActionHtml + '</div>' +
                 '</div>' +
@@ -1485,7 +1524,9 @@ IBAN / SWIFT
                 '</div>' +
                 '</div>';
             });
+            html += '<div class="lang-filter-empty" style="display:none; font-size:12px; color:#777;">Нет операторов с выбранными языками.</div>';
             container.innerHTML = html;
+            applyLangFilterToLogs_();
           }
 
           renderTeamTab();
@@ -1511,6 +1552,7 @@ IBAN / SWIFT
       const statusFilterVal = statusFilterEl ? statusFilterEl.value : 'Active';
 
       let filteredTeam = (allOperatorsGlobal || []).filter(op => {
+        if (!matchesLangFilter_(op)) return false;
         let active = isOperatorActive(op);
         if (statusFilterVal === 'Active') return active;
         if (statusFilterVal === 'NotActive') return !active;
@@ -1540,7 +1582,10 @@ IBAN / SWIFT
 
         teamHtml += '<div class="op-log-row">' +
           '<div class="op-header-flex">' +
+          '<div class="op-name-container" style="align-items: center; gap: 8px; flex-wrap: wrap;">' +
           '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (op.name || 'Без имени') + '</div>' +
+          langTagsHtml_(op) +
+          '</div>' +
           '</div>' +
           '<div class="op-sub">' +
           countryDisplay + emailWorkDisplay +
@@ -1555,6 +1600,67 @@ IBAN / SWIFT
           '</div>';
       });
       teamContainer.innerHTML = teamHtml || '<div style="font-size:12px; color:#777;">Нет операторов по выбранному фильтру</div>';
+    }
+
+    // ---------- Языки операторов (RU, ES, EN) ----------
+    const OP_LANGS_ = ['RU', 'ES', 'EN'];
+    let langFilterSelected_ = [];
+
+    function getOpLangs_(op) {
+      let v = op && op.languages;
+      let parts = Array.isArray(v) ? v : String(v || '').split(/[,;\/\s]+/);
+      let set = {};
+      parts.forEach(p => { let t = String(p || '').trim().toUpperCase(); if (t) set[t] = true; });
+      return OP_LANGS_.filter(c => set[c]);
+    }
+
+    function langTagsHtml_(op) {
+      let langs = getOpLangs_(op);
+      if (!langs.length) return '<span class="lang-tags"><span class="lang-tag lang-none" title="Языки не указаны">— яз.</span></span>';
+      return '<span class="lang-tags">' + langs.map(c => '<span class="lang-tag lang-' + c + '">' + c + '</span>').join('') + '</span>';
+    }
+
+    // Оператор проходит фильтр, если у него есть ВСЕ выбранные языки.
+    function matchesLangFilter_(op) {
+      if (!langFilterSelected_.length) return true;
+      let langs = getOpLangs_(op);
+      return langFilterSelected_.every(c => langs.indexOf(c) > -1);
+    }
+
+    function toggleLangFilter(code) {
+      let i = langFilterSelected_.indexOf(code);
+      if (i > -1) langFilterSelected_.splice(i, 1); else langFilterSelected_.push(code);
+      onLangFilterChanged_();
+    }
+
+    function resetLangFilter() {
+      langFilterSelected_ = [];
+      onLangFilterChanged_();
+    }
+
+    function onLangFilterChanged_() {
+      document.querySelectorAll('.lang-filter-btn').forEach(btn => {
+        btn.classList.toggle('on', langFilterSelected_.indexOf(btn.getAttribute('data-lang')) > -1);
+      });
+      document.querySelectorAll('.lang-filter-reset').forEach(b => { b.style.display = langFilterSelected_.length ? '' : 'none'; });
+      applyLangFilterToLogs_();
+      recalcStatsAndUI();
+      renderTeamTab();
+    }
+
+    // Прячет/показывает строки на вкладке «Учет» без повторной загрузки с сервера.
+    function applyLangFilterToLogs_() {
+      let container = document.getElementById('operatorsLogsContainer');
+      if (!container) return;
+      let visible = 0;
+      container.querySelectorAll('.op-log-row').forEach(row => {
+        let langs = String(row.getAttribute('data-langs') || '').split(',').filter(Boolean);
+        let ok = !langFilterSelected_.length || langFilterSelected_.every(c => langs.indexOf(c) > -1);
+        row.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+      });
+      let empty = container.querySelector('.lang-filter-empty');
+      if (empty) empty.style.display = (visible === 0 && langFilterSelected_.length) ? '' : 'none';
     }
 
     function renderOperatorInvoiceAction(op) {
@@ -1839,6 +1945,7 @@ IBAN / SWIFT
         let newRowHtml = '<div class="op-header-flex">' +
           '<div class="op-name-container" style="align-items: center; gap: 8px; flex-wrap: wrap;">' +
           '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (updatedOp.name || 'Без имени') + '</div>' +
+          langTagsHtml_(updatedOp) +
           '<span class="est-payout-text">' + estPay + ' $</span>' +
           '<div class="op-invoice-action-container">' + invoiceActionHtml + '</div>' +
           '</div>' +
@@ -1854,6 +1961,8 @@ IBAN / SWIFT
         let rowElem = document.querySelector('#op-row-' + safeId);
         if (rowElem) {
           rowElem.innerHTML = newRowHtml;
+          rowElem.setAttribute('data-langs', getOpLangs_(updatedOp).join(','));
+          applyLangFilterToLogs_();
         }
 
       }).getAppData(month);
@@ -1881,6 +1990,7 @@ IBAN / SWIFT
         document.getElementById('opInvoiceFromSelect').value = op.invoiceFrom || 'Individuals';
         document.getElementById('opCompanySelect').value = op.company || '';
         document.getElementById('opRoleType').value = op.roleType || 'operator';
+        setOpModalLangs_(getOpLangs_(op));
         
         loadOperatorRates(op.id || targetId, op.isIssued || false);
         loadOperatorDocuments(op.id || targetId);
@@ -1900,6 +2010,7 @@ IBAN / SWIFT
         document.getElementById('opInvoiceFromSelect').value = 'Individuals';
         document.getElementById('opCompanySelect').value = '';
         document.getElementById('opRoleType').value = 'operator';
+        setOpModalLangs_([]);
         
         document.getElementById('operatorRatesList').innerHTML = '<span style="color: #999;">Сначала сохраните оператора</span>';
         document.getElementById('operatorFilesList').innerHTML = '<span style="color: #999;">Сначала сохраните оператора</span>';
@@ -1908,6 +2019,16 @@ IBAN / SWIFT
     }
 
     function closeOpModal() { document.getElementById('opModal').style.display = 'none'; }
+
+    function setOpModalLangs_(langs) {
+      document.querySelectorAll('.op-lang-cb').forEach(cb => { cb.checked = langs.indexOf(cb.value) > -1; });
+    }
+
+    function getOpModalLangs_() {
+      let checked = [];
+      document.querySelectorAll('.op-lang-cb:checked').forEach(cb => checked.push(cb.value));
+      return OP_LANGS_.filter(c => checked.indexOf(c) > -1);
+    }
 
     function loadOperatorRates(opId, isIssued) {
       const container = document.getElementById('operatorRatesList');
@@ -2216,7 +2337,8 @@ IBAN / SWIFT
         accountNo: document.getElementById('opAccount').value,
         company: document.getElementById('opCompanySelect').value,
         invoiceFrom: invFromVal ? invFromVal : 'Individuals',
-        roleType: document.getElementById('opRoleType').value
+        roleType: document.getElementById('opRoleType').value,
+        languages: getOpModalLangs_()
       };
       if(!opData.name) { alert('Заполните ФИО!'); return; }
 
@@ -2225,6 +2347,14 @@ IBAN / SWIFT
         closeOpModal();
         
         const savedOpId = targetId || (res && res.id ? res.id : null);
+
+        // Языки сразу показываем на вкладке «Команда», не дожидаясь перезагрузки
+        if (savedOpId) {
+          let key = String(savedOpId).trim();
+          if (operatorsMap[key]) operatorsMap[key].languages = opData.languages;
+          (allOperatorsGlobal || []).forEach(o => { if (String(o.id).trim() === key) o.languages = opData.languages; });
+          renderTeamTab();
+        }
         
         if (savedOpId) {
           refreshSingleOperatorCard(savedOpId);

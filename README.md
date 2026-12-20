@@ -22,11 +22,20 @@
 | `apps-script/Training_Setup.gs` | Apps Script, `Training_Setup` | новый |
 | `apps-script/TrainingDashboard.html` | Apps Script, HTML-файл `TrainingDashboard` | новый |
 | `apps-script/TimeOff.gs` | Apps Script, `TimeOff` | ваш файл + 4 строки для обучения в `doPost` |
-| `apps-script/Index.html` | Apps Script, HTML-файл `Index` | ваш файл + вкладка «Обучение» и подключение `TrainingDashboard` |
+| `apps-script/Index.html` | Apps Script, HTML-файл `Index` | ваш файл + вкладка «Обучение» и подключение `TrainingDashboard` + языки операторов |
+| `apps-script/Operators.gs` | Apps Script, `Operators` | ваш файл + языки операторов (столбец `Languages`) |
 | `cloudflare/index.html` | Cloudflare, вместе с `training.html` | ваш mini app + ссылка «📚 Training» |
 | `cloudflare/training.html` | Cloudflare, вместе с `index.html` | новый |
 
-Остальные файлы проекта (Codigo, Config, MonthLogs, Operators, Payouts, PortalApi, Tickets) не меняются.
+Остальные файлы проекта (Codigo, Config, MonthLogs, Payouts, PortalApi, Tickets) не меняются.
+
+## Языки операторов
+
+- В листе `Operators` столбец **`Languages`** стоит последним, после `roleType` (столбец W). Значение: коды через запятую в постоянном порядке, `RU, ES, EN`. Можно править руками, портал понимает и `ru, en`, и слова «Русский, English».
+- Если столбца нет, его создаёт первое сохранение оператора в портале. `saveOperator` пишет только колонки A–V, а `Languages` обновляет отдельно и только из формы оператора.
+- В форме оператора три галочки: Русский, Испанский, Английский.
+- На вкладках «Учет» и «Команда» рядом с именем цветные метки: RU синяя, ES оранжевая, EN фиолетовая, «— яз.», если языки не указаны.
+- Над списками кнопки-фильтры RU, ES, EN. Можно нажать несколько: остаются операторы, у которых есть все выбранные языки (ES + EN = говорят на обоих, все три = трёхъязычные). Фильтр общий для обеих вкладок, счётчики «Всего / Выпущено / Оплачено» и суммы считаются по видимым.
 
 `TimeOff.gs`, `Index.html` и mini app `index.html` собраны из версий, которые вы прислали 18.12. Если вы правили их после этого не только вставками для обучения, пришлите текущие версии, и я пересоберу.
 
