@@ -166,13 +166,14 @@ function calculateOperatorMonthEarnings_(operator, targetMonth, calendarObj) {
     const dateStr = String(d.date || '');
     loggedHoursTotal += hoursForDay;
 
-    let rateInfo = { amount: 0, type: 'Рабочий контракт' };
+    let rateInfo = { amount: 0, type: getDefaultWorkingRateType_(), kind: 'working' };
     if (typeof getRateForDate === 'function') {
       rateInfo = getRateForDate(ratesHistory, dateStr);
     }
 
     const rateAmount = Number((rateInfo && rateInfo.amount) || 0);
-    const rateType = String((rateInfo && rateInfo.type) || 'Рабочий контракт').trim();
+    const rateType = String((rateInfo && rateInfo.type) || getDefaultWorkingRateType_()).trim();
+    const rateKind = (rateInfo && rateInfo.kind) || getRateKind_(rateType);
     const dayRate = workingDays > 0 ? (rateAmount / workingDays / 8) : 0;
     const daySum = hoursForDay * dayRate;
     estPayout += daySum;
@@ -181,6 +182,7 @@ function calculateOperatorMonthEarnings_(operator, targetMonth, calendarObj) {
     if (!breakdownMap[groupKey]) {
       breakdownMap[groupKey] = {
         rateType: rateType,
+        rateKind: rateKind,
         rateAmount: rateAmount,
         hours: 0,
         payout: 0
@@ -205,6 +207,7 @@ function calculateOperatorMonthEarnings_(operator, targetMonth, calendarObj) {
     estimatedPayout: Math.round(estPayout * 100) / 100,
     rateBreakdown: Object.values(breakdownMap).map(b => ({
       rateType: b.rateType,
+      rateKind: b.rateKind,
       rateAmount: b.rateAmount,
       hours: b.hours,
       payout: Math.round(b.payout * 100) / 100

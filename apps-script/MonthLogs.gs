@@ -120,6 +120,7 @@ function getAppData(month) {
         if (!breakdownMap[groupKey]) {
           breakdownMap[groupKey] = {
             rateType: rateInfo.type,
+            rateKind: rateInfo.kind || getRateKind_(rateInfo.type),
             rateAmount: rateInfo.amount,
             hours: 0,
             payout: 0
@@ -136,6 +137,7 @@ function getAppData(month) {
 
       op.rateBreakdown = Object.values(breakdownMap).map(b => ({
         rateType: b.rateType,
+        rateKind: b.rateKind,
         rateAmount: b.rateAmount,
         hours: b.hours,
         payout: Math.round(b.payout * 100) / 100
@@ -168,6 +170,7 @@ function getAppData(month) {
       let normalizedRates = op.ratesHistory
         .map(r => ({
           rateType: String(r.rateType || '').trim(),
+          rateKind: r.rateKind || getRateKind_(r.rateType),
           rateAmount: Number(r.rateAmount || 0),
           startDate: toIsoDateStr(r.startDate)
         }))
@@ -190,14 +193,14 @@ function getAppData(month) {
       let typeLower = rateAtMonthEnd.rateType.toLowerCase();
       if (typeLower === 'не оформлен') return false;
 
-      if (typeLower === 'terminated') {
+      if (rateAtMonthEnd.rateKind === 'terminated') {
         let termMonth = normalizeMonth(rateAtMonthEnd.startDate);
         return termMonth === targetMonth;
       }
 
       return normalizedRates.some(r => {
         let t = r.rateType.toLowerCase();
-        return r.startDate <= monthEnd && t !== 'не оформлен' && t !== 'terminated';
+        return r.startDate <= monthEnd && t !== 'не оформлен' && r.rateKind !== 'terminated';
       });
     });
 

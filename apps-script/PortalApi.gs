@@ -188,10 +188,10 @@ function buildOperatorCalendar(operator, targetMonth) {
 
     loggedHoursTotal += hours;
 
-    let rateType = 'Working contract';
+    let rateKind = 'working';
     if (typeof getRateForDate === 'function' && operator.ratesHistory) {
       const rateInfo = getRateForDate(operator.ratesHistory, dateStr);
-      if (rateInfo && rateInfo.type) rateType = rateInfo.type;
+      if (rateInfo && rateInfo.type) rateKind = rateInfo.kind || getRateKind_(rateInfo.type);
     }
 
     days.push({
@@ -200,7 +200,7 @@ function buildOperatorCalendar(operator, targetMonth) {
       isWeekend: isWeekend,
       hours: hours,
       note: note,
-      isTraining: String(rateType).toLowerCase().includes('training') || String(rateType).toLowerCase().includes('тренинг')
+      isTraining: rateKind === 'training'
     });
   }
 

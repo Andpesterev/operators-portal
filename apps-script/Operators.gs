@@ -86,6 +86,7 @@ function getOperatorRates(operatorId) {
     if (!data || data.length <= 1) return [];
     data.shift();
     
+    const defaultType = getDefaultWorkingRateType_();
     let rates = data.map(r => {
       let rawDate = r[2];
       let formattedDate = '';
@@ -106,12 +107,14 @@ function getOperatorRates(operatorId) {
           formattedDate = str.substring(0, 10);
         }
       }
+      const rateType = String(r[4] || '').trim() || defaultType;
       return {
         rateId: String(r[0] || '').trim(),
         operatorId: String(r[1] || '').trim(),
         startDate: formattedDate,
         rateAmount: Number(r[3] || 0),
-        rateType: String(r[4] || 'Рабочий контракт').trim()
+        rateType: rateType,
+        rateKind: getRateKind_(rateType)
       };
     });
 
@@ -142,7 +145,7 @@ function saveOperatorRate(rateData) {
     const rawAmount = rateData.rateAmount;
     const rateAmount = (rawAmount !== undefined && rawAmount !== '' && !isNaN(rawAmount)) ? Number(rawAmount) : NaN;
     
-    const rateType = String(rateData.rateType || 'Рабочий контракт').trim();
+    const rateType = String(rateData.rateType || '').trim() || getDefaultWorkingRateType_();
 
     if (!operatorId || !startDate || isNaN(rateAmount)) {
       return { success: false, error: "Заполните дату, сумму и выберите оператора." };
@@ -189,10 +192,10 @@ function deleteOperatorRate(rateId) {
 }
 
 function getRateForDate(operatorRates, dateStr) {
-  if (!operatorRates || operatorRates.length === 0) return { amount: 0, type: 'Рабочий контракт' };
+  if (!operatorRates || operatorRates.length === 0) return { amount: 0, type: getDefaultWorkingRateType_(), kind: 'working' };
   let sorted = [...operatorRates].sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
   if (dateStr < sorted[0].startDate) {
-    return { amount: 0, type: 'Не оформлен' };
+    return { amount: 0, type: 'Не оформлен', kind: 'none' };
   }
   let activeRate = sorted[0];
   for (let r of sorted) {
@@ -202,7 +205,7 @@ function getRateForDate(operatorRates, dateStr) {
       break;
     }
   }
-  return { amount: activeRate.rateAmount, type: activeRate.rateType };
+  return { amount: activeRate.rateAmount, type: activeRate.rateType, kind: activeRate.rateKind || getRateKind_(activeRate.rateType) };
 }
 
 function getOperators() {
@@ -274,6 +277,7 @@ function getOperators() {
       status: statusVal,
       rate: currentRateInfo.amount,
       rateType: currentRateInfo.type,
+      rateKind: currentRateInfo.kind,
       ratesHistory: opRates,
       languages: idxLanguages > -1 ? normalizeLanguages_(r[idxLanguages]) : []
     };

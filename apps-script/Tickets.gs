@@ -31,7 +31,7 @@ function ensureTicketsSheets_() {
 /**
  * Checks whether an operator is active based on Rates sheet:
  * - Must have at least 1 rate entry in Rates
- * - Must NOT have any rate entry with type "Terminated"
+ * - Must NOT have any rate entry whose type has kind "terminated" (see RateTypes.gs)
  */
 function isOperatorActiveByRates_(op, ratesByOperatorId) {
   if (!op) return false;
@@ -49,8 +49,8 @@ function isOperatorActiveByRates_(op, ratesByOperatorId) {
   if (!rates || rates.length === 0) return false;
 
   const hasTerminated = rates.some(r => {
-    const t = String((r && (r.rateType || r.type)) || '').trim().toLowerCase();
-    return t === 'terminated';
+    const kind = (r && (r.rateKind || r.kind)) || getRateKind_(r && (r.rateType || r.type));
+    return kind === 'terminated';
   });
 
   return !hasTerminated;
