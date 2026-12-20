@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Training</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; margin: 0; padding: 12px; color: #222; }
+    .wrap { max-width: 540px; margin: 0 auto; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+    .topbar a { color: #4A52F6; font-size: 13px; text-decoration: none; font-weight: 600; }
+    .hello { font-size: 13px; color: #666; }
+    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    h2 { margin: 0 0 8px 0; font-size: 16px; }
+    .course-title { font-size: 15px; font-weight: 700; margin: 18px 2px 8px; display: flex; justify-content: space-between; align-items: center; }
+    .muted { color: #777; font-size: 12px; }
+    .bar { height: 8px; background: #e8ebf0; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: #4A52F6; width: 0; transition: width .3s; }
+    .module-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .module-head .name { font-weight: 700; font-size: 14px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 10px; background: #eef1f5; color: #555; white-space: nowrap; }
+    .badge.done { background: #e6f4ea; color: #2e7d32; }
+    .badge.locked { background: #f4f4f4; color: #999; }
+    .lesson { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #f0f2f5; cursor: pointer; }
+    .lesson:first-of-type { border-top: none; }
+    .lesson.locked { cursor: default; opacity: .5; }
+    .lesson .icon { width: 26px; text-align: center; font-size: 16px; }
+    .lesson .title { flex: 1; font-size: 14px; }
+    .lesson .meta { font-size: 11px; color: #888; }
+    button { width: 100%; background: #4A52F6; color: #fff; border: none; padding: 11px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    button.secondary { background: #eef1f5; color: #333; }
+    button.ok { background: #2e7d32; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .desc { white-space: pre-wrap; font-size: 14px; line-height: 1.5; margin-top: 8px; }
+    .err { background: #fdecea; color: #b71c1c; padding: 12px; border-radius: 10px; font-size: 13px; }
+    .note { background: #f0f4ff; color: #333; padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-top: 10px; }
+    .q { margin-bottom: 14px; }
+    .q .qtext { font-weight: 600; font-size: 14px; margin-bottom: 8px; line-height: 1.4; }
+    .opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid #e3e7ef; border-radius: 10px; margin-bottom: 6px; cursor: pointer; font-size: 14px; line-height: 1.35; background: #fafbfc; }
+    .opt input { margin-top: 2px; }
+    .opt.sel { border-color: #4A52F6; background: #f0f2ff; }
+    .res { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.4; }
+    .res.good { background: #e6f4ea; }
+    .res.bad { background: #fdecea; }
+    .score { font-size: 28px; font-weight: 800; text-align: center; margin: 6px 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="./" id="backToPortal">← Portal</a>
+    <span class="hello" id="hello"></span>
+  </div>
+
+  <div id="status" class="card muted">Loading…</div>
+
+  <div id="viewCourse" class="hidden">
+    <div class="card">
+      <h2>Your progress</h2>
+      <div class="muted" id="overallText"></div>
+      <div class="bar"><div id="overallBar"></div></div>
+      <button id="continueBtn" class="hidden">Continue</button>
+    </div>
+    <div id="modules"></div>
+  </div>
+
+  <div id="viewLesson" class="hidden">
+    <div class="card">
+      <div class="muted" id="lessonModule"></div>
+      <h2 id="lessonTitle"></h2>
+      <div class="muted" id="lessonMeta"></div>
+      <div class="desc" id="lessonDesc"></div>
+      <button id="openMaterialBtn" class="hidden">Open material</button>
+      <div class="note hidden" id="quizNote"></div>
+      <button id="quizBtn" class="ok hidden">📝 Take the quiz</button>
+      <button id="completeBtn" class="ok">✓ I have studied it</button>
+      <button id="backBtn" class="secondary">Back to lessons</button>
+    </div>
+  </div>
+
+  <div id="viewQuiz" class="hidden">
+    <div class="card">
+      <div class="muted" id="quizInfo"></div>
+      <h2 id="quizTitle"></h2>
+      <div id="quizQuestions"></div>
+      <div class="muted" id="quizLeft"></div>
+      <button id="submitQuizBtn" class="ok">Submit answers</button>
+      <button id="quizBackBtn" class="secondary">Back to lesson</button>
+    </div>
+  </div>
+
+  <div id="viewResult" class="hidden">
+    <div class="card">
+      <h2 id="resultTitle"></h2>
+      <div class="score" id="resultScore"></div>
+      <div class="muted" id="resultInfo" style="text-align:center;margin-bottom:10px;"></div>
+      <div id="resultDetails"></div>
+      <button id="retryBtn" class="hidden">Try again</button>
+      <button id="resultBackBtn" class="secondary">Back to lessons</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Apps Script web app /exec URL (same project as the portal). For testing use the URL of a separate test deployment. Not a secret.
+  const TRAINING_API_URL = 'https://script.google.com/macros/s/AKfycbyh0Rnu0Ki38eKHnkbDZYvHCWigEfyyrP_BTvv7uMpX1QsPZso6wTnP7Thgjd6zz7RbkA/exec';
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) { tg.ready(); tg.expand(); }
+  const initData = tg ? (tg.initData || '') : '';
+
+  const TYPE_ICON = { video: '🎬', audio: '🎧', text: '📄', pdf: '📑', external: '🔗' };
+  const VIEWS = ['viewCourse', 'viewLesson', 'viewQuiz', 'viewResult'];
+  let state = { me: null, course: null, currentLessonId: null, quiz: null, answers: {} };
+
+  const $ = (id) => document.getElementById(id);
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function show(id) {
+    VIEWS.forEach(v => $(v).classList.toggle('hidden', v !== id));
+    if (tg && tg.BackButton) { id === 'viewCourse' ? tg.BackButton.hide() : tg.BackButton.show(); }
+    window.scrollTo(0, 0);
+  }
+  function currentView() { return VIEWS.find(v => !$(v).classList.contains('hidden')); }
+  function setStatus(text, isError) {
+    const s = $('status');
+    if (!text) { s.classList.add('hidden'); return; }
+    s.classList.remove('hidden');
+    s.className = isError ? 'err' : 'card muted';
+    s.textContent = text;
+  }
+
+  async function api(action, extra) {
+    if (!TRAINING_API_URL || TRAINING_API_URL.indexOf('PASTE_') === 0) throw new Error('TRAINING_API_URL is not set in training.html');
+    const res = await fetch(TRAINING_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action: action, initData: initData }, extra || {}))
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+
+  function findLesson(id) {
+    for (const c of state.course.courses) for (const m of c.modules) for (const l of m.lessons) if (l.id === id) return { c, m, l };
+    return null;
+  }
+
+  /* ---------- course list ---------- */
+  function renderCourse() {
+    const all = state.course;
+    const pct = all.total ? Math.round(all.done * 100 / all.total) : 0;
+    $('overallText').textContent = !all.courses.length
+      ? 'No courses are assigned to you yet. Ask your manager.'
+      : `${all.done} of ${all.total} required lessons done (${pct}%)`;
+    $('overallBar').style.width = pct + '%';
+
+    let next = null;
+    for (const c of all.courses) {
+      for (const m of c.modules) {
+        if (m.locked) break;
+        next = m.lessons.find(l => l.required && l.status !== 'done');
+        if (next) break;
+      }
+      if (next) break;
+    }
+    $('continueBtn').classList.toggle('hidden', !next);
+    $('continueBtn').onclick = next ? () => openLesson(next.id) : null;
+
+    const box = $('modules');
+    box.replaceChildren();
+    all.courses.forEach(c => {
+      if (all.courses.length > 1 || c.name !== 'General') {
+        const t = el('div', 'course-title');
+        t.appendChild(el('span', '', '📘 ' + c.name));
+        t.appendChild(el('span', 'badge' + (c.completed ? ' done' : ''), c.completed ? '✓ Completed' : `${c.done}/${c.total}`));
+        box.appendChild(t);
+      }
+      c.modules.forEach(m => {
+        const card = el('div', 'card');
+        const head = el('div', 'module-head');
+        head.appendChild(el('div', 'name', m.name));
+        head.appendChild(m.locked ? el('span', 'badge locked', '🔒 Locked')
+          : m.completed ? el('span', 'badge done', '✓ Done')
+          : el('span', 'badge', `${m.done}/${m.total}`));
+        card.appendChild(head);
+
+        m.lessons.forEach(l => {
+          const row = el('div', 'lesson' + (m.locked ? ' locked' : ''));
+          const icon = l.status === 'done' ? '✅' : (m.locked ? '🔒' : (TYPE_ICON[l.type] || '🔗'));
+          row.appendChild(el('div', 'icon', icon));
+          const mid = el('div', 'title');
+          mid.appendChild(el('div', '', l.title));
+          const meta = [];
+          if (l.durationMin) meta.push(l.durationMin + ' min');
+          if (l.check === 'quiz') meta.push(l.score !== null && l.status === 'done' ? `quiz ${l.score}%` : 'quiz');
+          if (!l.required) meta.push('optional');
+          if (l.status === 'opened') meta.push('in progress');
+          if (meta.length) mid.appendChild(el('div', 'meta', meta.join(' · ')));
+          row.appendChild(mid);
+          if (!m.locked) row.addEventListener('click', () => openLesson(l.id));
+          card.appendChild(row);
+        });
+        box.appendChild(card);
+      });
+    });
+  }
+
+  /* ---------- lesson ---------- */
+  function renderLesson() {
+    const f = findLesson(state.currentLessonId);
+    if (!f) { show('viewCourse'); return; }
+    const { c, m, l } = f;
+    $('lessonModule').textContent = c.name + ' · ' + m.name;
+    $('lessonTitle').textContent = l.title;
+    $('lessonMeta').textContent = [l.type, l.durationMin ? l.durationMin + ' min' : '', l.check === 'quiz' ? l.questions + ' quiz questions' : ''].filter(Boolean).join(' · ');
+    $('lessonDesc').textContent = l.description || '';
+    const hasUrl = !!l.url && /^https:\/\//i.test(l.url);
+    $('openMaterialBtn').classList.toggle('hidden', !hasUrl);
+    $('openMaterialBtn').onclick = hasUrl ? () => {
+      if (tg && tg.openLink) tg.openLink(l.url); else window.open(l.url, '_blank', 'noopener');
+    } : null;
+
+    const done = l.status === 'done';
+    const isQuiz = l.check === 'quiz';
+    $('completeBtn').classList.toggle('hidden', isQuiz);
+    $('completeBtn').disabled = done;
+    $('completeBtn').textContent = done ? '✓ Completed' : '✓ I have studied it';
+    $('quizBtn').classList.toggle('hidden', !isQuiz || done);
+    $('quizNote').classList.toggle('hidden', !isQuiz);
+    $('quizNote').textContent = !isQuiz ? '' : done
+      ? `✅ Quiz passed${l.score !== null ? ' with ' + l.score + '%' : ''}.`
+      : 'Study the material, then take the quiz. The lesson is completed when you pass it.';
+  }
+
+  async function openLesson(id) {
+    state.currentLessonId = id;
+    renderLesson();
+    show('viewLesson');
+    const f = findLesson(id);
+    if (f && f.l.status === 'new') {
+      try { const r = await api('training_openLesson', { lessonId: id }); state.course = r.course; renderCourse(); renderLesson(); }
+      catch (e) { /* opening mark is not critical */ }
+    }
+  }
+
+  $('completeBtn').addEventListener('click', async () => {
+    const btn = $('completeBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const r = await api('training_completeLesson', { lessonId: state.currentLessonId });
+      state.course = r.course;
+      renderCourse();
+      renderLesson();
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '✓ I have studied it';
+      alert(e.message);
+    }
+  });
+
+  /* ---------- quiz ---------- */
+  $('quizBtn').addEventListener('click', loadQuiz);
+
+  async function loadQuiz() {
+    const btn = $('quizBtn');
+    btn.disabled = true;
+    try {
+      const q = await api('training_getQuiz', { lessonId: state.currentLessonId });
+      state.quiz = q; state.answers = {};
+      if (q.passed) { alert('You have already passed this quiz.'); return; }
+      if (!q.attemptsLeft) {
+        $('quizNote').classList.remove('hidden');
+        $('quizNote').textContent = '🔒 No attempts left. Ask your manager to unlock the quiz.';
+        return;
+      }
+      renderQuiz();
+      show('viewQuiz');
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderQuiz() {
+    const q = state.quiz;
+    $('quizTitle').textContent = q.title;
+    $('quizInfo').textContent = `${q.questions.length} questions · pass mark ${q.passPercent}%`;
+    $('quizLeft').textContent = `Attempt ${q.attemptsUsed + 1} of ${q.maxAttempts}`;
+    const box = $('quizQuestions');
+    box.replaceChildren();
+    q.questions.forEach((item, i) => {
+      const wrap = el('div', 'q');
+      wrap.appendChild(el('div', 'qtext', (i + 1) + '. ' + item.question));
+      item.options.forEach(o => {
+        const lab = el('label', 'opt');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = 'q_' + i;
+        input.value = o.key;
+        input.addEventListener('change', () => {
+          state.answers[item.id] = o.key;
+          wrap.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', x === lab));
+          updateSubmit();
+        });
+        lab.appendChild(input);
+        lab.appendChild(el('span', '', o.text));
+        wrap.appendChild(lab);
+      });
+      box.appendChild(wrap);
+    });
+    updateSubmit();
+  }
+
+  function updateSubmit() {
+    const total = state.quiz.questions.length;
+    const answered = Object.keys(state.answers).length;
+    $('submitQuizBtn').disabled = answered < total;
+    $('submitQuizBtn').textContent = answered < total ? `Answered ${answered} of ${total}` : 'Submit answers';
+  }
+
+  $('submitQuizBtn').addEventListener('click', async () => {
+    const btn = $('submitQuizBtn');
+    btn.disabled = true;
+    btn.textContent = 'Checking…';
+    try {
+      const r = await api('training_submitQuiz', { lessonId: state.currentLessonId, answers: state.answers });
+      state.course = r.course;
+      renderCourse();
+      renderResult(r);
+      show('viewResult');
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(r.passed ? 'success' : 'error');
+    } catch (e) {
+      alert(e.message);
+      updateSubmit();
+    }
+  });
+
+  function renderResult(r) {
+    $('resultTitle').textContent = r.passed ? '🎉 Quiz passed' : 'Quiz not passed';
+    $('resultScore').textContent = r.score + '%';
+    $('resultInfo').textContent = r.passed
+      ? 'The lesson is completed.'
+      : `Pass mark is ${r.passPercent}%. ` + (r.attemptsLeft ? `Attempts left: ${r.attemptsLeft}. Review the material and try again.` : 'No attempts left. Ask your manager to unlock the quiz.');
+    const box = $('resultDetails');
+    box.replaceChildren();
+    r.details.forEach((d, i) => {
+      const item = el('div', 'res ' + (d.correct ? 'good' : 'bad'));
+      item.appendChild(el('div', '', (d.correct ? '✅ ' : '❌ ') + d.question));
+      if (!d.correct && d.explanation) item.appendChild(el('div', 'muted', d.explanation));
+      box.appendChild(item);
+    });
+    $('retryBtn').classList.toggle('hidden', r.passed || !r.attemptsLeft);
+  }
+
+  $('retryBtn').addEventListener('click', () => { show('viewLesson'); renderLesson(); });
+
+  /* ---------- navigation ---------- */
+  function backToCourse() { show('viewCourse'); }
+  function goBack() {
+    const v = currentView();
+    if (v === 'viewQuiz') { show('viewLesson'); renderLesson(); }
+    else backToCourse();
+  }
+  $('backBtn').addEventListener('click', backToCourse);
+  $('quizBackBtn').addEventListener('click', () => { show('viewLesson'); renderLesson(); });
+  $('resultBackBtn').addEventListener('click', backToCourse);
+  if (tg && tg.BackButton) tg.BackButton.onClick(goBack);
+
+  (async function init() {
+    if (!initData) { setStatus('Please open this page from the Telegram bot.', true); return; }
+    try {
+      const r = await api('training_getMyCourse');
+      state.me = r.me; state.course = r.course;
+      $('hello').textContent = r.me.name;
+      setStatus('');
+      renderCourse();
+      show('viewCourse');
+    } catch (e) {
+      setStatus(e.message, true);
+    }
+  })();
+</script>
+</body>
+</html>

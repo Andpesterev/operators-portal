@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; margin: 0; padding: 10px; color: #333; }
+    
+    .tabs { display: flex; max-width: 600px; margin: 0 auto 15px auto; background: #e4e8ec; border-radius: 10px; padding: 4px; gap: 2px; }
+    .tab { flex: 1; text-align: center; padding: 10px 6px; font-size: 12px; font-weight: bold; color: #555; cursor: pointer; border-radius: 8px; }
+    .tab.active { background: white; color: #4A52F6; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+
+    .view { display: none; max-width: 600px; margin: 0 auto; }
+    .view.active { display: block; }
+
+    .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    h2 { margin-top: 0; font-size: 16px; color: #1a1a1a; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    label { font-size: 11px; color: #666; font-weight: bold; display: block; margin-top: 8px; }
+    input, select, textarea { width: 100%; padding: 10px; margin-top: 4px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 14px; background: #fafafa; font-family: inherit; }
+    textarea { resize: vertical; min-height: 60px; }
+    
+    button { width: 100%; background: #4A52F6; color: white; border: none; padding: 10px 12px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; margin-top: 8px;}
+    button.secondary { background: #2e7d32; }
+    button.danger { background: #c62828; }
+    button.ghost { background: #eef1f5; color: #333; width: auto; margin-top: 0; padding: 6px 10px; font-size: 12px; }
+    button:active { opacity: 0.8; }
+
+    .op-log-row { padding: 14px 0; border-bottom: 1px solid #eee; }
+    .op-header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .op-name-container { display: flex; align-items: baseline; gap: 12px; flex-wrap: nowrap; }
+    .op-name { font-weight: bold; font-size: 16px; color: #222; cursor: pointer; }
+    .op-name:hover { color: #4A52F6; text-decoration: underline; }
+    .op-sub { font-size: 11px; color: #666; margin-top: 4px; line-height: 1.5; white-space: pre-line; }
+    
+    .est-payout-text { font-weight: bold; font-size: 15px; color: #1b5e20; white-space: nowrap; }
+    .counter-badge { font-size: 11px; font-weight: normal; color: #555; background: #f0f2f5; padding: 4px 8px; border-radius: 10px; display: block; margin-top: 4px; }
+
+    .delete-file-btn { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: bold; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; margin: 0; transition: 0.2s; }
+    .delete-file-btn:hover { background: #d32f2f; color: white; border-color: #d32f2f; }
+
+    .badge-btn { background: #f0f2f5; border: 1px solid #ccc; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 500; color: #333; text-align: center; width: 95px; flex-shrink: 0; }
+    .badge-btn.active-badge { background: #e8f5e9; border-color: #2e7d32; color: #2e7d32; font-weight: bold; }
+
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 100; }
+    .modal-content { background: white; width: 92%; max-width: 440px; padding: 20px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto; position: relative; }
+    
+    .close-x { position: absolute; top: 12px; right: 16px; font-size: 20px; font-weight: bold; color: #888; cursor: pointer; background: none; border: none; width: auto; padding: 0; margin: 0; }
+    .close-x:hover { color: #333; }
+
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+    .cal-day-header { text-align: center; font-size: 11px; font-weight: bold; color: #888; padding: 4px 0; }
+    
+    .cal-cell { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f7f9fa; border: 1px solid #e1e4e8; border-radius: 6px; font-size: 12px; cursor: pointer; user-select: none; position: relative; }
+    .cal-cell.hours-8 { background: #e8f5e9; color: #2e7d32; border-color: #a5d6a7; font-weight: bold; }
+    .cal-cell.hours-0 { background: #ffebee; color: #c62828; border-color: #ef9a9a; font-weight: bold; }
+    .cal-cell.hours-other { background: #fff3e0; color: #e65100; border-color: #ffb74d; font-weight: bold; }
+    .cal-cell.has-note::after { content: ''; position: absolute; bottom: 2px; right: 2px; width: 5px; height: 5px; background: #333; border-radius: 50%; }
+    .cal-badge-training { font-size: 9px; background: #fff3e0; color: #e65100; border-radius: 3px; padding: 0 3px; margin-bottom: 1px; font-weight: bold; line-height: 1.1; }
+    .cal-cell.selected-day { border: 2px solid #4A52F6 !important; background: #e8eaf6 !important; }
+
+    .day-editor { margin-top: 12px; background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #ddd; display: none; }
+
+    /* Tickets & News Dashboard styles */
+    .filter-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    .filter-pill { background: #eef1f5; color: #444; border: none; margin-top: 0; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; width: auto; cursor: pointer; }
+    .filter-pill.active { background: #4A52F6; color: #fff; }
+    .ticket-card { border: 1px solid #e3e7ec; border-radius: 10px; padding: 11px; margin-bottom: 10px; background: #fafbfc; cursor: pointer; }
+    .ticket-card:hover { border-color: #b7c2f8; }
+    .ticket-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+    .ticket-title { font-weight: 700; font-size: 14px; color: #1f242d; }
+    .status-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .status-open { background: #e3f2fd; color: #1565c0; }
+    .status-closed { background: #e8f5e9; color: #2e7d32; }
+    .ticket-meta { font-size: 11px; color: #777; margin-bottom: 6px; }
+    .ticket-body { font-size: 13px; color: #2b2f36; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+    .ticket-body a { color: #4A52F6; text-decoration: underline; }
+    .msg-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+    .msg-item.manager { background: #f0f3ff; border-color: #d4dcff; }
+    .recipients-box { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; background: #f8fafc; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .recipients-box label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; font-weight: 600; color: #333; cursor: pointer; }
+    .recipients-box input[type="checkbox"] { width: auto; margin: 0; }
+    .news-recipient-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fafbfc; }
+    .comment-preview-box { margin-top: 6px; padding: 6px 8px; background: #f0f3ff; border: 1px solid #d4dcff; border-radius: 6px; font-size: 12px; color: #1e293b; }
+  </style>
+</head>
+<body>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab(0)">⏱️ Учет</div>
+    <div class="tab" onclick="switchTab(1)">👥 Команда</div>
+    <div class="tab" onclick="switchTab(2)">🏢 Компании</div>
+    <div class="tab" id="tabTicketsNews" onclick="switchTab(3)">🎫 Тикеты</div>
+    <div class="tab" onclick="switchTab(4); training_loadDashboard();">🎓 Обучение</div>
+  </div>
+
+  <div class="view active" id="view-0">
+    <div class="card">
+      <h2>📅 Месяц отчета</h2>
+      <input type="month" id="reportMonth" value="<?= currentMonth ?>" onchange="loadOperatorsLogs()">
+      
+      <label>Фильтр: Invoice From</label>
+      <select id="filterInvoiceFrom" onchange="loadOperatorsLogs()">
+        <option value="ALL">All (Все)</option>
+        <option value="INDIVIDUALS">Individuals (Без компании Invoice From)</option>
+      </select>
+    </div>
+    <div class="card">
+      <h2>
+        <span>Операторы и часы</span>
+        <div style="text-align: right;">
+          <span class="counter-badge" id="operatorsCountBadge">Всего: 0 | Выпущено: 0 | Оплачено: 0</span>
+          <span class="counter-badge" id="amountsCountBadge" style="color: #1b5e20; font-weight: bold;">Всего: 0$ | Заплачено: 0$ | Оплатить: 0$</span>
+        </div>
+      </h2>
+      <div id="operatorsLogsContainer">
+        <div style="font-size:12px; color:#777;">Загрузка данных...</div>
+      </div>
+    </div>
+
+    <div class="card" id="managerInvoicesCard" style="display: none;">
+      <h2>💼 Менеджерские инвойсы по компаниям</h2>
+      <div id="managerInvoicesContainer"></div>
+    </div>
+  </div>
+
+  <div class="view" id="view-1">
+    <div class="card">
+      <h2>
+        <span>Список операторов</span>
+        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openOpModal()">+ Добавить</button>
+      </h2>
+      
+      <div style="margin: 10px 0 15px 0; display: flex; align-items: center; gap: 8px;">
+        <label for="teamStatusFilter" style="margin: 0; font-size: 12px;">Статус:</label>
+        <select id="teamStatusFilter" onchange="renderTeamTab()" style="width: auto; padding: 6px 10px; margin: 0; font-size: 12px;">
+          <option value="Active" selected>Active (Активные)</option>
+          <option value="NotActive">NotActive (Уволенные / Неактивные)</option>
+          <option value="All">All (Все)</option>
+        </select>
+      </div>
+
+      <div id="operatorsList">
+        <div style="font-size:12px; color:#777;">Загрузка данных...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="view" id="view-2">
+    <div class="card">
+      <h2>
+        Компании для инвойсов
+        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openCompModal()">+ Добавить</button>
+      </h2>
+      <div id="companiesList">
+        <div style="font-size:12px; color:#777;">Загрузка компаний...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="view" id="view-3">
+    <div class="card">
+      <h2>
+        <span>✉️ Создать новость или тикет</span>
+        <button type="button" class="ghost" onclick="toggleNewsComposer()">Скрыть / Показать</button>
+      </h2>
+      <div id="newsComposerBox">
+        <label>Тип обращения</label>
+        <select id="mgrComposeType" onchange="onComposeTypeChange()">
+          <option value="news" selected>📢 Новость / Объявление</option>
+          <option value="ticket">🎫 Тикет оператору</option>
+        </select>
+
+        <label>Фильтр получателей (Invoice From)</label>
+        <select id="mgrComposeInvoiceFromFilter" onchange="onComposeInvoiceFromFilterChange()">
+          <option value="ALL_OPERATORS">Все операторы</option>
+          <option value="Individuals">Individuals</option>
+        </select>
+
+        <div id="mgrNewsTargetBlock">
+          <label>Получатели новости</label>
+          <div class="recipients-box" id="mgrNewsRecipients">
+            <div style="font-size:12px; color:#777;">Загрузка операторов...</div>
+          </div>
+        </div>
+
+        <div id="mgrTicketTargetBlock" style="display:none;">
+          <label>Кому адресован тикет (Оператор)</label>
+          <select id="mgrTicketTargetOperator">
+            <option value="">-- Выберите оператора --</option>
+          </select>
+        </div>
+
+        <label>Заголовок</label>
+        <input type="text" id="mgrNewsTitle" placeholder="Например: Обновление графика или задача оператору">
+
+        <label>Текст (ссылки кликабельны)</label>
+        <textarea id="mgrNewsBody" placeholder="Введите текст сообщения..."></textarea>
+
+        <button type="button" class="secondary" id="publishNewsBtn" onclick="submitManagerCompose()">Опубликовать новость</button>
+        <div id="mgrNewsStatusMsg" style="font-size:12px; margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="margin-bottom: 4px;">
+        <label for="mgrOperatorFilter" style="margin-top:0;">Фильтр по оператору (Тикеты и Новости)</label>
+        <select id="mgrOperatorFilter" onchange="onMgrOperatorFilterChange(this.value)">
+          <option value="ALL">Все активные операторы</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>🎫 Тикеты</span>
+        <button type="button" class="ghost" onclick="loadManagerTicketsDashboard()">Обновить</button>
+      </h2>
+
+      <div class="filter-row">
+        <button type="button" class="filter-pill active" id="mgrFilterOpen" onclick="setMgrTicketFilter('open')">Open</button>
+        <button type="button" class="filter-pill" id="mgrFilterAll" onclick="setMgrTicketFilter('all')">All</button>
+        <button type="button" class="filter-pill" id="mgrFilterClosed" onclick="setMgrTicketFilter('closed')">Closed</button>
+
+        <label for="mgrActivityWeeksSelect" style="margin:0 0 0 6px; font-size:12px;">Активность:</label>
+        <select id="mgrActivityWeeksSelect" onchange="onActivityWeeksChange(this.value)" style="width:auto; padding:5px 8px; margin:0; font-size:12px;">
+          <option value="0" selected>0 нед. (только открытые)</option>
+          <option value="1">1 нед.</option>
+          <option value="2">2 нед.</option>
+          <option value="3">3 нед.</option>
+          <option value="4">4 нед.</option>
+        </select>
+      </div>
+
+      <div id="mgrTicketsList">
+        <div style="font-size:12px; color:#777;">Загрузка тикетов...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📢 Новости</h2>
+      <div class="filter-row">
+        <button type="button" class="filter-pill active" id="mgrNewsFilterActive" onclick="setMgrNewsFilter('active')">Активные</button>
+        <button type="button" class="filter-pill" id="mgrNewsFilterAll" onclick="setMgrNewsFilter('all')">Все</button>
+      </div>
+      <div id="mgrSentNewsList">
+        <div style="font-size:12px; color:#777;">Загрузка новостей...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалки -->
+  <div class="modal" id="ticketDetailModal">
+    <div class="modal-content" style="max-width: 520px;">
+      <button class="close-x" onclick="closeTicketDetailModal()">×</button>
+      <div id="ticketDetailBody">Загрузка...</div>
+    </div>
+  </div>
+
+  <div class="modal" id="calendarModal">
+    <div class="modal-content">
+      <button class="close-x" onclick="closeCalendarWithoutSaving()">×</button>
+      <h2 id="modalTitle" style="padding-right: 25px;">Учет часов</h2>
+      <div id="modalSub" style="font-size: 11px; color: #666; margin-bottom: 4px;"></div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+      <div class="day-editor" id="dayEditorBox">
+        <label>Редактировать день: <span id="editingDateStr" style="font-weight:bold;"></span></label>
+        <label>Часы работы:</label>
+        <input type="number" id="editDayHours" min="0" max="24" step="1" onchange="saveCurrentDayEdit()">
+        <label>Комментарий:</label>
+        <input type="text" id="editDayNote" oninput="saveCurrentDayEdit()">
+      </div>
+      <div style="display: flex; gap: 8px; margin-top: 15px;">
+        <button style="background: #ccc; color: #333; margin-top: 0;" onclick="closeCalendarWithoutSaving()">Закрыть</button>
+        <button style="background: #2e7d32; margin-top: 0;" onclick="closeCalendarModal()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="opModal">
+    <div class="modal-content">
+      <button class="close-x" onclick="closeOpModal()">×</button>
+      <h2 id="opModalTitle" style="padding-right: 25px;">Оператор</h2>
+      <input type="hidden" id="opId">
+      <label>ФИО</label><input type="text" id="opName">
+      <label>Телефон</label><input type="text" id="opPhone">
+      <label>WhatsApp</label><input type="text" id="opWhatsapp">
+      <label>Telegram</label><input type="text" id="opTelegram">
+      <label>Email</label><input type="email" id="opEmail">
+      <label>Email Work</label><input type="email" id="opEmailWork">
+      <label>Страна (Country)</label><input type="text" id="opCountry">
+      
+      <label>Адрес (многострочный)</label>
+      <textarea id="opAddress" placeholder="Улица, дом, город, индекс..."></textarea>
+      
+      <label>Экстренный контакт (Emergency)</label><input type="text" id="opEmergency">
+      
+      <label>Банковский счет / Реквизиты (многострочные)</label>
+      <textarea id="opAccount" placeholder="Банк
+Адрес банка
+IBAN / SWIFT
+Номер счета..."></textarea>
+      
+      <label>Invoice From</label>
+      <select id="opInvoiceFromSelect">
+        <option value="Individuals">Individuals</option>
+      </select>
+
+      <label>Компания (Invoice To)</label>
+      <select id="opCompanySelect">
+        <option value="">-- Выберите компанию --</option>
+      </select>
+      <label>Роль / Тип профиля</label>
+      <select id="opRoleType">
+        <option value="operator" selected>Оператор (Operator)</option>
+        <option value="manager">Менеджер (Manager)</option>
+      </select>
+      <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
+        <label style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span>История ставок</span>
+          <button type="button" style="width: auto; padding: 4px 8px; font-size: 11px; margin: 0;" onclick="openRateAddModal()">+ Ставка</button>
+        </label>
+        <div id="operatorRatesList" style="font-size: 12px; color: #555;">Сначала сохраните оператора</div>
+      </div>
+
+      <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
+        <label style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Документы</span>
+          <button type="button" style="width: auto; padding: 4px 8px; font-size: 11px; margin: 0;" onclick="openUploadSubModal()">+ Файл</button>
+        </label>
+        <div id="operatorFilesList" style="margin-top: 8px; font-size: 12px; color: #555;">Сначала сохраните оператора</div>
+      </div>
+
+      <button class="secondary" onclick="submitOperator()" style="margin-top: 15px;">Сохранить профиль</button>
+      <button style="background: #ccc; margin-top: 8px;" onclick="closeOpModal()">Закрыть</button>
+    </div>
+  </div>
+
+  <div class="modal" id="rateModal">
+    <div class="modal-content" style="max-width: 340px;">
+      <button class="close-x" onclick="closeRateModal()">×</button>
+      <h2>Ставка</h2>
+      <input type="hidden" id="rateId">
+      <label>Тип</label>
+      <select id="rateType">
+        <option value="Тренинг">Тренинг</option>
+        <option value="Рабочий контракт">Рабочий контракт</option>
+        <option value="Terminated">Terminated (Увольнение)</option>
+      </select>
+      <label>Сумма ($)</label>
+      <input type="number" id="rateAmount" placeholder="1000">
+      <label>Дата начала</label>
+      <input type="date" id="rateStartDate">
+      <button class="secondary" onclick="submitOperatorRate()" style="margin-top: 12px;">Сохранить</button>
+      <button style="background: #ccc; margin-top: 6px;" onclick="closeRateModal()">Отмена</button>
+    </div>
+  </div>
+
+  <div class="modal" id="uploadFileModal">
+    <div class="modal-content" style="max-width: 360px;">
+      <button class="close-x" onclick="closeUploadSubModal()">×</button>
+      <h2>Загрузка документа</h2>
+      <label>Тип</label>
+      <select id="uploadFileType">
+        <option value="CV">CV</option>
+        <option value="Passport">Passport</option>
+        <option value="Other">Other</option>
+      </select>
+      <label style="margin-top: 10px;">Файл (до 1 МБ)</label>
+      <input type="file" id="fileInputNode" style="background: white; padding: 6px;">
+      <button class="secondary" onclick="processAndUploadFile(false)" style="margin-top: 12px;">Загрузить</button>
+      <button style="background: #ccc; margin-top: 6px;" onclick="closeUploadSubModal()">Отмена</button>
+    </div>
+  </div>
+
+  <div class="modal" id="compModal">
+    <div class="modal-content">
+      <button class="close-x" onclick="closeCompModal()">×</button>
+      <h2 id="compModalTitle" style="padding-right: 25px;">Компания</h2>
+      <input type="hidden" id="compId">
+      <label>Название</label><input type="text" id="compName">
+      <label>Тип</label>
+      <select id="compType">
+        <option value="Invoice To">Invoice To</option>
+        <option value="Invoice From">Invoice From</option>
+      </select>
+      <label>Val's Rate ($)</label><input type="number" id="compValsRate" placeholder="0" step="0.01">
+      <label>Детали</label><textarea id="compDetails"></textarea>
+      <button class="secondary" onclick="submitCompany()">Сохранить</button>
+      <button style="background: #ccc; margin-top: 8px;" onclick="closeCompModal()">Отмена</button>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_TICKET_ID = '<?= typeof initialTicketId !== "undefined" ? initialTicketId : "" ?>'.trim();
+
+    let activeOperatorId = null;
+    let currentEditingMonth = '';
+    let tempOperatorLogs = {};
+    let selectedCalendarDate = null;
+    let selectedDays = [];
+    let currentOperators = [];
+    let allOperatorsGlobal = [];
+    let operatorsMap = {};
+    let globalCompanies = [];
+    let companiesMapByName = {};
+    let managerInvoicesState = {};
+
+    let mgrTicketsData = [];
+    let mgrNewsData = [];
+    let mgrTicketFilterMode = 'open';
+    let mgrNewsFilterMode = 'active';
+    let mgrActivityWeeks = 0;
+    let mgrSelectedOperatorId = 'ALL';
+    let activeDetailTicketId = null;
+    let deepLinkTicketHandled = false;
+
+    window.onload = function() {
+      loadCompaniesDataAndInit();
+      loadManagerTicketsDashboard();
+      if (INITIAL_TICKET_ID && !deepLinkTicketHandled) {
+        deepLinkTicketHandled = true;
+        openTicketDetailModal(INITIAL_TICKET_ID);
+      }
+    };
+
+    function loadCompaniesDataAndInit() {
+      google.script.run
+        .withSuccessHandler(comps => {
+          globalCompanies = comps || [];
+          companiesMapByName = {};
+          globalCompanies.forEach(c => {
+            if (c && c.name) {
+              companiesMapByName[String(c.name).trim().toLowerCase()] = Number(c.valsRate || 0);
+            }
+          });
+          populateCompanyDropdowns();
+          loadOperatorsLogs();
+          loadCompaniesView();
+        })
+        .withFailureHandler(err => {
+          console.error("Error loading companies:", err);
+          loadOperatorsLogs();
+        })
+        .getCompanies();
+    }
+
+    function switchTab(index) {
+      document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === index));
+      document.querySelectorAll('.view').forEach((v, i) => v.classList.toggle('active', i === index));
+      if (index === 2) { loadCompaniesView(); }
+      if (index === 3) {
+        populateComposeInvoiceFromCombo();
+        renderNewsRecipientsCheckboxes();
+        populateTicketTargetOperatorSelect();
+        populateMgrOperatorFilter();
+        loadManagerTicketsDashboard();
+      }
+    }
+
+    /* ================= Active Operator Rule (Rates present & no Terminated) ================= */
+
+    function isOperatorActive(op) {
+      if (!op) return false;
+      const role = String(op.roleType || '').trim().toLowerCase();
+      if (role === 'manager') return false;
+
+      const status = String(op.status || '').trim().toLowerCase();
+      if (status === 'inactive') return false;
+
+      const rates = Array.isArray(op.ratesHistory) ? op.ratesHistory : [];
+      if (rates.length === 0) return false;
+
+      const hasTerminated = rates.some(r => {
+        const t = String((r && (r.rateType || r.type)) || '').trim().toLowerCase();
+        return t === 'terminated';
+      });
+
+      return !hasTerminated;
+    }
+
+    function getAllActiveOperators_() {
+      const ops = (allOperatorsGlobal && allOperatorsGlobal.length)
+        ? allOperatorsGlobal
+        : (currentOperators || []);
+      return ops.filter(isOperatorActive);
+    }
+
+    /* ================= Tickets & News Dashboard ================= */
+
+    function toggleNewsComposer() {
+      const box = document.getElementById('newsComposerBox');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function onComposeTypeChange() {
+      const typeVal = document.getElementById('mgrComposeType').value;
+      const isTicket = typeVal === 'ticket';
+      document.getElementById('mgrNewsTargetBlock').style.display = isTicket ? 'none' : 'block';
+      document.getElementById('mgrTicketTargetBlock').style.display = isTicket ? 'block' : 'none';
+      document.getElementById('publishNewsBtn').textContent = isTicket ? 'Создать тикет' : 'Опубликовать новость';
+      populateTicketTargetOperatorSelect();
+    }
+
+    function getInvoiceFromFilterOptions_() {
+      const set = new Set(['Individuals']);
+      (globalCompanies || []).forEach(c => {
+        if (c && c.type === 'Invoice From' && c.name) {
+          set.add(String(c.name).trim());
+        }
+      });
+      getAllActiveOperators_().forEach(op => {
+        const val = String((op && op.invoiceFrom) || 'Individuals').trim();
+        if (val) set.add(val);
+      });
+      return Array.from(set);
+    }
+
+    function populateComposeInvoiceFromCombo() {
+      const sel = document.getElementById('mgrComposeInvoiceFromFilter');
+      if (!sel) return;
+      const prevVal = sel.value || 'ALL_OPERATORS';
+      const opts = getInvoiceFromFilterOptions_();
+
+      let html = '<option value="ALL_OPERATORS">Все операторы</option>';
+      opts.forEach(val => {
+        html += `<option value="${escapeHtml(val)}">${escapeHtml(val)}</option>`;
+      });
+      sel.innerHTML = html;
+      const exists = Array.from(sel.options).some(o => o.value === prevVal);
+      sel.value = exists ? prevVal : 'ALL_OPERATORS';
+    }
+
+    function getOperatorsMatchingInvoiceFrom_(filterVal) {
+      const activeOps = getAllActiveOperators_();
+
+      if (!filterVal || filterVal === 'ALL_OPERATORS') {
+        return activeOps;
+      }
+
+      const targetLower = String(filterVal).trim().toLowerCase();
+      return activeOps.filter(op => {
+        const opInvFrom = String(op.invoiceFrom || 'Individuals').trim().toLowerCase();
+        return opInvFrom === targetLower;
+      });
+    }
+
+    function onComposeInvoiceFromFilterChange() {
+      renderNewsRecipientsCheckboxes();
+      populateTicketTargetOperatorSelect();
+    }
+
+    function renderNewsRecipientsCheckboxes() {
+      const container = document.getElementById('mgrNewsRecipients');
+      if (!container) return;
+
+      const filterSel = document.getElementById('mgrComposeInvoiceFromFilter');
+      const filterVal = filterSel ? filterSel.value : 'ALL_OPERATORS';
+      const matchedOps = getOperatorsMatchingInvoiceFrom_(filterVal);
+
+      if (!matchedOps.length) {
+        container.innerHTML = '<div style="font-size:12px; color:#777;">Нет активных операторов по выбранному фильтру</div>';
+        return;
+      }
+
+      const selectAllLabel = filterVal === 'ALL_OPERATORS'
+        ? 'Все активные операторы'
+        : `Все активные в "${filterVal}"`;
+
+      container.innerHTML =
+        `<label><input type="checkbox" id="mgrNewsAllCb" value="ALL" checked onchange="toggleAllNewsRecipients(this)"> ${escapeHtml(selectAllLabel)}</label>` +
+        matchedOps.map(op =>
+          `<label><input type="checkbox" class="mgr-news-op-cb" value="${escapeHtml(op.id)}" checked> ${escapeHtml(op.name || op.id)}</label>`
+        ).join('');
+    }
+
+    function populateTicketTargetOperatorSelect() {
+      const sel = document.getElementById('mgrTicketTargetOperator');
+      if (!sel) return;
+      const filterSel = document.getElementById('mgrComposeInvoiceFromFilter');
+      const filterVal = filterSel ? filterSel.value : 'ALL_OPERATORS';
+      const matchedOps = getOperatorsMatchingInvoiceFrom_(filterVal);
+
+      const prevOp = sel.value;
+      let html = '<option value="">-- Выберите оператора --</option>';
+      matchedOps.forEach(op => {
+        html += `<option value="${escapeHtml(op.id)}">${escapeHtml(op.name || op.id)} (${escapeHtml(op.invoiceFrom || 'Individuals')})</option>`;
+      });
+      sel.innerHTML = html;
+      if (matchedOps.some(o => String(o.id) === String(prevOp))) {
+        sel.value = prevOp;
+      }
+    }
+
+    function populateMgrOperatorFilter() {
+      const sel = document.getElementById('mgrOperatorFilter');
+      if (!sel) return;
+
+      const prevVal = mgrSelectedOperatorId || 'ALL';
+      const activeOps = getAllActiveOperators_();
+
+      let html = '<option value="ALL">Все активные операторы</option>';
+      activeOps.forEach(op => {
+        html += `<option value="${escapeHtml(String(op.id))}">${escapeHtml(op.name || op.id)}</option>`;
+      });
+      sel.innerHTML = html;
+
+      const stillExists = activeOps.some(op => String(op.id) === String(prevVal));
+      mgrSelectedOperatorId = stillExists ? prevVal : 'ALL';
+      sel.value = mgrSelectedOperatorId;
+    }
+
+    function onMgrOperatorFilterChange(val) {
+      mgrSelectedOperatorId = val || 'ALL';
+      renderMgrTicketsList();
+      renderMgrSentNewsList();
+    }
+
+    function toggleAllNewsRecipients(allCb) {
+      document.querySelectorAll('.mgr-news-op-cb').forEach(cb => {
+        cb.checked = allCb.checked;
+      });
+    }
+
+    function submitManagerCompose() {
+      const composeType = document.getElementById('mgrComposeType').value;
+      if (composeType === 'ticket') {
+        createTicketFromManager();
+      } else {
+        publishNewsFromManager();
+      }
+    }
+
+    function createTicketFromManager() {
+      const targetOpId = (document.getElementById('mgrTicketTargetOperator').value || '').trim();
+      const title = (document.getElementById('mgrNewsTitle').value || '').trim();
+      const body = (document.getElementById('mgrNewsBody').value || '').trim();
+      const statusMsg = document.getElementById('mgrNewsStatusMsg');
+      const btn = document.getElementById('publishNewsBtn');
+
+      if (!targetOpId) {
+        statusMsg.innerHTML = '<span style="color:#c62828; font-weight:600;">Выберите оператора, которому адресован тикет.</span>';
+        return;
+      }
+      if (!title || !body) {
+        statusMsg.innerHTML = '<span style="color:#c62828; font-weight:600;">Заполните заголовок и текст тикета.</span>';
+        return;
+      }
+
+      btn.disabled = true;
+      statusMsg.textContent = 'Создание тикета...';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          statusMsg.innerHTML = `<span style="color:#2e7d32; font-weight:600;">Тикет ${escapeHtml(res.itemId)} создан и отправлен оператору.</span>`;
+          document.getElementById('mgrNewsTitle').value = '';
+          document.getElementById('mgrNewsBody').value = '';
+          loadManagerTicketsDashboard();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          statusMsg.innerHTML = `<span style="color:#c62828; font-weight:600;">Ошибка: ${escapeHtml(err.message)}</span>`;
+        })
+        .createManagerTicket({
+          operatorId: targetOpId,
+          title: title,
+          body: body
+        });
+    }
+
+    function publishNewsFromManager() {
+      const title = (document.getElementById('mgrNewsTitle').value || '').trim();
+      const body = (document.getElementById('mgrNewsBody').value || '').trim();
+      const statusMsg = document.getElementById('mgrNewsStatusMsg');
+      const btn = document.getElementById('publishNewsBtn');
+      const allCb = document.getElementById('mgrNewsAllCb');
+
+      let operatorIds = [];
+      if (allCb && allCb.checked) {
+        document.querySelectorAll('.mgr-news-op-cb').forEach(cb => operatorIds.push(cb.value));
+      } else {
+        document.querySelectorAll('.mgr-news-op-cb:checked').forEach(cb => operatorIds.push(cb.value));
+      }
+
+      if (!title || !body) {
+        statusMsg.innerHTML = '<span style="color:#c62828; font-weight:600;">Заполните заголовок и текст новости.</span>';
+        return;
+      }
+      if (!operatorIds.length) {
+        statusMsg.innerHTML = '<span style="color:#c62828; font-weight:600;">Выберите хотя бы одного получателя.</span>';
+        return;
+      }
+
+      btn.disabled = true;
+      statusMsg.textContent = 'Отправка...';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          statusMsg.innerHTML = `<span style="color:#2e7d32; font-weight:600;">Опубликовано для ${res.recipientsCount} активных оператор(ов).</span>`;
+          document.getElementById('mgrNewsTitle').value = '';
+          document.getElementById('mgrNewsBody').value = '';
+          loadManagerTicketsDashboard();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          statusMsg.innerHTML = `<span style="color:#c62828; font-weight:600;">Ошибка: ${escapeHtml(err.message)}</span>`;
+        })
+        .publishManagerNews({
+          title: title,
+          body: body,
+          operatorIds: operatorIds
+        });
+    }
+
+    function setMgrTicketFilter(mode) {
+      mgrTicketFilterMode = mode;
+      document.getElementById('mgrFilterOpen').classList.toggle('active', mode === 'open');
+      document.getElementById('mgrFilterAll').classList.toggle('active', mode === 'all');
+      document.getElementById('mgrFilterClosed').classList.toggle('active', mode === 'closed');
+      renderMgrTicketsList();
+    }
+
+    function setMgrNewsFilter(mode) {
+      mgrNewsFilterMode = mode;
+      document.getElementById('mgrNewsFilterActive').classList.toggle('active', mode === 'active');
+      document.getElementById('mgrNewsFilterAll').classList.toggle('active', mode === 'all');
+      renderMgrSentNewsList();
+    }
+
+    function onActivityWeeksChange(val) {
+      mgrActivityWeeks = Math.max(0, Math.min(4, parseInt(val || 0, 10) || 0));
+      renderMgrTicketsList();
+      renderMgrSentNewsList();
+    }
+
+    function isItemActiveWithinWeeks_(item, weeks) {
+      if (!weeks || weeks <= 0) return false;
+      const raw = String((item && (item.updatedAt || item.createdAt)) || '').trim();
+      if (!raw) return false;
+      const parsed = new Date(raw.replace(' ', 'T'));
+      if (isNaN(parsed.getTime())) return false;
+      const cutoffMs = Date.now() - weeks * 7 * 24 * 60 * 60 * 1000;
+      return parsed.getTime() >= cutoffMs;
+    }
+
+    function loadManagerTicketsDashboard() {
+      google.script.run
+        .withSuccessHandler(res => {
+          mgrTicketsData = (res && Array.isArray(res.tickets)) ? res.tickets : [];
+          mgrNewsData = (res && Array.isArray(res.news)) ? res.news : [];
+          updateTicketsTabCounter();
+          renderMgrTicketsList();
+          renderMgrSentNewsList();
+        })
+        .withFailureHandler(err => {
+          console.error('Error loading manager tickets dashboard:', err);
+          const tBox = document.getElementById('mgrTicketsList');
+          if (tBox) tBox.innerHTML = '<div style="font-size:12px; color:#c62828;">Ошибка загрузки тикетов</div>';
+        })
+        .getManagerTicketsDashboard({ status: 'all' });
+    }
+
+    function updateTicketsTabCounter() {
+      const openCount = mgrTicketsData.filter(t => t.status === 'open').length;
+      const tabEl = document.getElementById('tabTicketsNews');
+      if (tabEl) {
+        tabEl.textContent = openCount > 0 ? `🎫 Тикеты (${openCount})` : '🎫 Тикеты';
+      }
+    }
+
+    function renderMgrTicketsList() {
+      const box = document.getElementById('mgrTicketsList');
+      if (!box) return;
+
+      const filtered = mgrTicketsData.filter(t => {
+        if (mgrSelectedOperatorId !== 'ALL' && String(t.operatorId || '').trim() !== String(mgrSelectedOperatorId).trim()) {
+          return false;
+        }
+        if (mgrTicketFilterMode === 'all') return true;
+        if (t.status === mgrTicketFilterMode) return true;
+        if (mgrActivityWeeks > 0 && isItemActiveWithinWeeks_(t, mgrActivityWeeks)) return true;
+        return false;
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = '<div style="font-size:12px; color:#777; padding:10px 0;">Нет тикетов по выбранным условиям.</div>';
+        return;
+      }
+
+      box.innerHTML = filtered.map(t => {
+        const isOpen = t.status === 'open';
+        const lastMsg = (t.messages && t.messages.length) ? t.messages[t.messages.length - 1].text : t.body;
+        const recentTag = (!isOpen && mgrActivityWeeks > 0 && isItemActiveWithinWeeks_(t, mgrActivityWeeks))
+          ? ' · <i>активность за период</i>'
+          : '';
+        return `
+          <div class="ticket-card" onclick="openTicketDetailModal('${escapeHtml(t.id)}')">
+            <div class="ticket-header">
+              <div class="ticket-title">${escapeHtml(t.title)} — ${escapeHtml(t.operatorName || '')}</div>
+              <span class="status-badge ${isOpen ? 'status-open' : 'status-closed'}">${isOpen ? 'Open' : 'Closed'}</span>
+            </div>
+            <div class="ticket-meta">ID: <code>${escapeHtml(t.id)}</code> · Обновлено: ${escapeHtml(t.updatedAt || t.createdAt || '')}${recentTag}</div>
+            <div class="ticket-body">${linkifyEscaped(lastMsg || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMgrSentNewsList() {
+      const box = document.getElementById('mgrSentNewsList');
+      if (!box) return;
+
+      if (!mgrNewsData.length) {
+        box.innerHTML = '<div style="font-size:12px; color:#777; padding:10px 0;">Новостей пока нет.</div>';
+        return;
+      }
+
+      const grouped = {};
+      mgrNewsData.forEach(n => {
+        const key = n.groupId || n.id;
+        if (!grouped[key]) {
+          grouped[key] = {
+            sample: n,
+            items: [],
+            total: 0,
+            confirmed: 0
+          };
+        }
+        grouped[key].items.push(n);
+        grouped[key].total++;
+        if (n.status === 'closed') grouped[key].confirmed++;
+      });
+
+      const list = Object.values(grouped).filter(g => {
+        if (mgrSelectedOperatorId !== 'ALL') {
+          const opItem = g.items.find(it => String(it.operatorId || '').trim() === String(mgrSelectedOperatorId).trim());
+          if (!opItem) return false;
+          if (mgrNewsFilterMode === 'active') {
+            return opItem.status !== 'closed' || (mgrActivityWeeks > 0 && isItemActiveWithinWeeks_(opItem, mgrActivityWeeks));
+          }
+          return true;
+        }
+
+        const hasUnconfirmed = g.confirmed < g.total;
+        const hasRecentActivity = mgrActivityWeeks > 0 && g.items.some(it => isItemActiveWithinWeeks_(it, mgrActivityWeeks));
+
+        if (mgrNewsFilterMode === 'active') {
+          return hasUnconfirmed || hasRecentActivity;
+        }
+        return true;
+      });
+
+      if (!list.length) {
+        box.innerHTML = '<div style="font-size:12px; color:#777; padding:10px 0;">Нет новостей по выбранному фильтру.</div>';
+        return;
+      }
+
+      box.innerHTML = list.map(g => {
+        const n = g.sample;
+        const targetItem = mgrSelectedOperatorId !== 'ALL'
+          ? (g.items.find(it => String(it.operatorId || '').trim() === String(mgrSelectedOperatorId).trim()) || n)
+          : n;
+
+        const isAllConfirmed = mgrSelectedOperatorId !== 'ALL'
+          ? (targetItem.status === 'closed')
+          : (g.confirmed === g.total && g.total > 0);
+
+        const badgeLabel = mgrSelectedOperatorId !== 'ALL'
+          ? (targetItem.status === 'closed' ? `${targetItem.operatorName || 'Оператор'}: Подтвердил` : `${targetItem.operatorName || 'Оператор'}: Ожидает`)
+          : `Подтвердили: ${g.confirmed}/${g.total}`;
+
+        const latestUpdated = g.items
+          .map(x => x.updatedAt || x.createdAt || '')
+          .sort()
+          .pop() || n.createdAt || '';
+
+        const relevantItems = mgrSelectedOperatorId !== 'ALL' ? [targetItem] : g.items;
+        const threadReplies = relevantItems.flatMap(it => {
+          const msgs = Array.isArray(it.messages) ? it.messages : [];
+          return msgs.slice(1).map(m => ({
+            ...m,
+            opName: it.operatorName || it.operatorId
+          }));
+        });
+
+        const lastReply = threadReplies.length ? threadReplies[threadReplies.length - 1] : null;
+        const commentPreviewHtml = lastReply
+          ? `<div class="comment-preview-box"><b>💬 ${escapeHtml(lastReply.senderName || lastReply.senderRole)} (${escapeHtml(lastReply.opName)}):</b> ${linkifyEscaped(lastReply.text)}</div>`
+          : '';
+
+        return `
+          <div class="ticket-card" onclick="openTicketDetailModal('${escapeHtml(targetItem.id)}')">
+            <div class="ticket-header">
+              <div class="ticket-title">${escapeHtml(n.title)}</div>
+              <span class="status-badge ${isAllConfirmed ? 'status-closed' : 'status-open'}">${escapeHtml(badgeLabel)}</span>
+            </div>
+            <div class="ticket-meta">Группа: <code>${escapeHtml(n.groupId || n.id)}</code> · Обновлено: ${escapeHtml(latestUpdated)}</div>
+            <div class="ticket-body">${linkifyEscaped(n.body || '')}</div>
+            ${commentPreviewHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openTicketDetailModal(ticketId) {
+      activeDetailTicketId = String(ticketId || '').trim();
+      if (!activeDetailTicketId) return;
+
+      const modal = document.getElementById('ticketDetailModal');
+      const bodyEl = document.getElementById('ticketDetailBody');
+      modal.style.display = 'flex';
+      bodyEl.innerHTML = '<div style="font-size:13px; color:#666;">Загрузка...</div>';
+
+      google.script.run
+        .withSuccessHandler(item => {
+          if (!item) {
+            bodyEl.innerHTML = `
+              <h2 style="margin-bottom:8px;">Запись не найдена</h2>
+              <div style="font-size:13px; color:#666;">ID: <code>${escapeHtml(activeDetailTicketId)}</code></div>
+              <button type="button" onclick="closeTicketDetailModal()" style="margin-top:12px;">Закрыть</button>
+            `;
+            return;
+          }
+          if (item.type === 'news') {
+            renderNewsDetailContent(item);
+          } else {
+            renderTicketDetailContent(item);
+          }
+        })
+        .withFailureHandler(err => {
+          bodyEl.innerHTML = `
+            <div style="color:#c62828; font-size:13px;">Ошибка: ${escapeHtml(err.message)}</div>
+            <button type="button" onclick="closeTicketDetailModal()" style="margin-top:12px;">Закрыть</button>
+          `;
+        })
+        .getTicketById(activeDetailTicketId);
+    }
+
+    function closeTicketDetailModal() {
+      activeDetailTicketId = null;
+      document.getElementById('ticketDetailModal').style.display = 'none';
+    }
+
+    function renderNewsDetailContent(item) {
+      const bodyEl = document.getElementById('ticketDetailBody');
+      const allRecipients = Array.isArray(item.groupRecipients) ? item.groupRecipients : [];
+      const recipients = mgrSelectedOperatorId !== 'ALL'
+        ? allRecipients.filter(r => String(r.operatorId || '').trim() === String(mgrSelectedOperatorId).trim())
+        : allRecipients;
+
+      const confirmed = allRecipients.filter(r => r.status === 'closed');
+      const pending = allRecipients.filter(r => r.status !== 'closed');
+
+      const confirmedNames = confirmed.length
+        ? confirmed.map(r => `${escapeHtml(r.operatorName || r.operatorId)} (${escapeHtml(r.updatedAt || '')})`).join('<br>')
+        : '<span style="color:#777;">Пока никто не подтвердил</span>';
+
+      const pendingNames = pending.length
+        ? pending.map(r => `${escapeHtml(r.operatorName || r.operatorId)}`).join(', ')
+        : '<span style="color:#2e7d32; font-weight:600;">Все получатели подтвердили</span>';
+
+      const threadsHtml = recipients.map(r => {
+        const opMsgs = (r.messages || []).filter((m, idx) => idx > 0 || m.senderRole !== 'manager');
+        const commentsHtml = opMsgs.length
+          ? opMsgs.map(m => `
+              <div class="msg-item ${m.senderRole === 'manager' ? 'manager' : ''}" style="margin-bottom:6px;">
+                <div style="font-size:11px; font-weight:700; color:#475569;">${escapeHtml(m.senderName || m.senderRole)} · ${escapeHtml(m.createdAt || '')}</div>
+                <div class="ticket-body">${linkifyEscaped(m.text)}</div>
+              </div>
+            `).join('')
+          : '<div style="font-size:11px; color:#888;">Комментариев пока нет</div>';
+
+        return `
+          <div class="news-recipient-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+              <b>${escapeHtml(r.operatorName || r.operatorId)}</b>
+              <span class="status-badge ${r.status === 'closed' ? 'status-closed' : 'status-open'}">${r.status === 'closed' ? 'Подтвердил' : 'Ожидает'}</span>
+            </div>
+            ${commentsHtml}
+            <div style="margin-top:6px;">
+              <input type="text" id="newsReplyInput_${escapeHtml(r.itemId)}" placeholder="Точечный ответ ${escapeHtml(r.operatorName || 'оператору')} (уйдет в Telegram)..." style="padding:7px 9px; font-size:12px; margin-top:0;">
+              <button type="button" class="ghost" style="margin-top:6px;" onclick="sendNewsRecipientReply('${escapeHtml(r.itemId)}', '${escapeHtml(item.id)}')">Ответить оператору</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      bodyEl.innerHTML = `
+        <h2 style="padding-right:24px; margin-bottom:6px;">📢 ${escapeHtml(item.title)}</h2>
+        <div class="ticket-meta">Группа: <code>${escapeHtml(item.groupId || item.id)}</code> · Создано: ${escapeHtml(item.createdAt || '')}</div>
+        <div class="ticket-body" style="background:#f8fafc; padding:10px; border-radius:8px; margin-bottom:10px;">${linkifyEscaped(item.body || '')}</div>
+
+        <div style="font-size:12px; margin-bottom:8px;">
+          <b>✅ Подтвердили (${confirmed.length}):</b><br>
+          <div style="margin-top:3px;">${confirmedNames}</div>
+        </div>
+        <div style="font-size:12px; margin-bottom:12px;">
+          <b>⏳ Не подтвердили (${pending.length}):</b> ${pendingNames}
+        </div>
+
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Комментарии и ответы по получателям:</div>
+        ${threadsHtml || '<div style="font-size:12px; color:#777;">Нет данных о получателях</div>'}
+      `;
+    }
+
+    function sendNewsRecipientReply(recipientItemId, modalRootItemId) {
+      const input = document.getElementById('newsReplyInput_' + recipientItemId);
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+
+      google.script.run
+        .withSuccessHandler(() => {
+          openTicketDetailModal(modalRootItemId);
+          loadManagerTicketsDashboard();
+        })
+        .withFailureHandler(err => alert('Ошибка: ' + err.message))
+        .replyToTicketOrNews({
+          itemId: recipientItemId,
+          senderRole: 'manager',
+          text: text,
+          closeAfter: false
+        });
+    }
+
+    function renderTicketDetailContent(item) {
+      const bodyEl = document.getElementById('ticketDetailBody');
+      const isOpen = item.status === 'open';
+      const isNews = item.type === 'news';
+
+      const msgs = item.messages || [];
+      const msgsHtml = msgs.map(m => `
+        <div class="msg-item ${m.senderRole === 'manager' ? 'manager' : ''}">
+          <div style="font-size:11px; font-weight:700; color:#475569; margin-bottom:3px;">
+            ${escapeHtml(m.senderName || m.senderRole)} · ${escapeHtml(m.createdAt || '')}
+          </div>
+          <div class="ticket-body">${linkifyEscaped(m.text)}</div>
+        </div>
+      `).join('');
+
+      const replyBoxHtml = isOpen ? `
+        <div style="margin-top:12px; padding-top:12px; border-top:1px solid #e5e7eb;">
+          <label>Ответ менеджера</label>
+          <textarea id="mgrModalReplyText" placeholder="Введите ответ оператору..."></textarea>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" style="flex:1; min-width:120px; margin-top:0;" onclick="sendMgrTicketReply('${escapeHtml(item.id)}', false)">Send Reply</button>
+            ${!isNews ? `<button type="button" class="secondary" style="flex:1; min-width:120px; margin-top:0;" onclick="sendMgrTicketReply('${escapeHtml(item.id)}', true)">Reply & Close</button>` : ''}
+            <button type="button" class="danger" style="flex:1; min-width:120px; margin-top:0;" onclick="closeMgrTicketFromModal('${escapeHtml(item.id)}')">Close Ticket</button>
+          </div>
+        </div>
+      ` : '';
+
+      bodyEl.innerHTML = `
+        <h2 style="padding-right:24px; margin-bottom:6px;">${escapeHtml(item.title)}</h2>
+        <div class="ticket-meta" style="margin-bottom:8px;">
+          <b>Оператор:</b> ${escapeHtml(item.operatorName || '')} (ID: <code>${escapeHtml(item.operatorId || '')}</code>) ·
+          <span class="status-badge ${isOpen ? 'status-open' : 'status-closed'}">${isOpen ? 'Open' : 'Closed'}</span>
+        </div>
+        <div class="ticket-meta">ID: <code>${escapeHtml(item.id)}</code> · Обновлено: ${escapeHtml(item.updatedAt || item.createdAt || '')}</div>
+        <div style="margin-top:10px;">${msgsHtml || '<div style="font-size:12px; color:#777;">Сообщений нет.</div>'}</div>
+        ${replyBoxHtml}
+      `;
+    }
+
+    function sendMgrTicketReply(itemId, closeAfter) {
+      const textarea = document.getElementById('mgrModalReplyText');
+      const text = textarea ? textarea.value.trim() : '';
+      if (!text) return;
+
+      google.script.run
+        .withSuccessHandler(() => {
+          openTicketDetailModal(itemId);
+          loadManagerTicketsDashboard();
+        })
+        .withFailureHandler(err => alert('Ошибка: ' + err.message))
+        .replyToTicketOrNews({
+          itemId: itemId,
+          senderRole: 'manager',
+          text: text,
+          closeAfter: Boolean(closeAfter)
+        });
+    }
+
+    function closeMgrTicketFromModal(itemId) {
+      google.script.run
+        .withSuccessHandler(() => {
+          openTicketDetailModal(itemId);
+          loadManagerTicketsDashboard();
+        })
+        .withFailureHandler(err => alert('Ошибка: ' + err.message))
+        .closeTicketOrNews({
+          itemId: itemId,
+          actorRole: 'manager'
+        });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
+    }
+
+    function linkifyEscaped(raw) {
+      const safe = escapeHtml(raw);
+      return safe.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+
+    /* ================= Existing Manager Portal Logic ================= */
+
+    function populateCompanyDropdowns() {
+      const invFromSelect = document.getElementById('opInvoiceFromSelect');
+      const invToSelect = document.getElementById('opCompanySelect');
+      const filterSelect = document.getElementById('filterInvoiceFrom');
+
+      let fromHtml = '<option value="Individuals">Individuals</option>';
+      let toHtml = '<option value="">-- Выберите компанию --</option>';
+      let currentFilterVal = filterSelect ? filterSelect.value : 'ALL';
+      let filterHtml = '<option value="ALL">All (Все)</option><option value="INDIVIDUALS">Individuals (Без компании Invoice From)</option>';
+
+      if (Array.isArray(globalCompanies)) {
+        globalCompanies.forEach(c => {
+          if (c.type === 'Invoice From') {
+            fromHtml += '<option value="' + c.name + '">' + c.name + '</option>';
+            filterHtml += '<option value="' + c.name + '">' + c.name + '</option>';
+          } else if (c.type === 'Invoice To') {
+            toHtml += '<option value="' + c.name + '">' + c.name + '</option>';
+          }
+        });
+      }
+
+      if (invFromSelect) invFromSelect.innerHTML = fromHtml;
+      if (invToSelect) invToSelect.innerHTML = toHtml;
+      if (filterSelect) {
+        filterSelect.innerHTML = filterHtml;
+        filterSelect.value = currentFilterVal;
+      }
+
+      populateComposeInvoiceFromCombo();
+    }
+
+    function loadCompaniesView() {
+      const container = document.getElementById('companiesList');
+      if (!container) return;
+      container.innerHTML = '<div style="font-size:12px; color:#777;">Загрузка компаний...</div>';
+
+      google.script.run
+        .withSuccessHandler(comps => {
+          globalCompanies = comps || [];
+          companiesMapByName = {};
+          globalCompanies.forEach(c => {
+            if (c && c.name) {
+              companiesMapByName[String(c.name).trim().toLowerCase()] = Number(c.valsRate || 0);
+            }
+          });
+          if (!globalCompanies.length) {
+            container.innerHTML = '<div style="font-size:12px; color:#777;">Нет компаний</div>';
+            return;
+          }
+          let html = '';
+          globalCompanies.forEach(c => {
+            let safeName = (c.name || '').replace(/'/g, "\\'");
+            let safeDetails = (c.details || '').replace(/'/g, "\\'");
+            html += '<div class="op-log-row"><div>' +
+              '<div class="op-name" onclick="openCompModal(\'' + c.id + '\', \'' + safeName + '\', \'' + safeDetails + '\', \'' + (c.type || 'Invoice To') + '\', \'' + (c.valsRate || 0) + '\')">' + c.name + '</div>' +
+              '<div class="op-sub">Тип: <b>' + (c.type || 'Invoice To') + '</b> | Val\'s Rate: <b>' + (c.valsRate || 0) + '$</b> | ' + (c.details || '') + '</div>' +
+              '</div></div>';
+          });
+          container.innerHTML = html;
+          populateCompanyDropdowns();
+        })
+        .withFailureHandler(err => {
+          container.innerHTML = '<div style="font-size:12px; color:#d32f2f;">Ошибка загрузки компаний</div>';
+        })
+        .getCompanies();
+    }
+
+    function recalcStatsAndUI() {
+      const filterSelectEl = document.getElementById('filterInvoiceFrom');
+      const filterVal = filterSelectEl ? filterSelectEl.value : 'ALL';
+      const badge = document.getElementById('operatorsCountBadge');
+      const amountsBadge = document.getElementById('amountsCountBadge');
+
+      let filteredOps = currentOperators.filter(op => {
+        let invFrom = String(op.invoiceFrom || 'individuals').trim().toLowerCase();
+        if (filterVal === 'INDIVIDUALS') {
+          return invFrom === '' || invFrom === '-' || invFrom === 'individuals' || invFrom.includes('individual');
+        }
+        if (filterVal !== 'ALL') {
+          return invFrom === filterVal.toLowerCase();
+        }
+        return true;
+      });
+
+      let totalCount = filteredOps.length;
+      let issuedCount = 0;
+      let paidCount = 0;
+
+      let totalSum = 0;
+      let paidSum = 0;
+
+      filteredOps.forEach(op => {
+        let estPay = Number(op.estimatedPayout || 0);
+        totalSum += estPay;
+
+        if (op.isIssued) {
+          issuedCount++;
+          if (op.paymentDate && op.paymentDate.trim() !== '') {
+            paidCount++;
+            paidSum += estPay;
+          }
+        }
+      });
+
+      let unpaidSum = totalSum - paidSum;
+
+      if (badge) {
+        badge.textContent = 'Всего: ' + totalCount + ' | Выпущено: ' + issuedCount + ' | Оплачено: ' + paidCount;
+      }
+
+      if (amountsBadge) {
+        amountsBadge.textContent = 'Всего: ' + Math.round(totalSum * 100) / 100 + '$ | Заплачено: ' + Math.round(paidSum * 100) / 100 + '$ | Оплатить: ' + Math.round(unpaidSum * 100) / 100 + '$';
+      }
+
+      renderManagerInvoicesSection(filteredOps);
+    }
+
+    function renderManagerInvoicesSection(filteredOps) {
+      const card = document.getElementById('managerInvoicesCard');
+      const container = document.getElementById('managerInvoicesContainer');
+      if (!card || !container) return;
+
+      let compGroups = {};
+      filteredOps.forEach(op => {
+        let compName = String(op.company || '').trim();
+        if (compName && compName !== '-' && compName.toLowerCase() !== 'undefined' && compName.toLowerCase() !== 'null') {
+          if (!compGroups[compName]) {
+            compGroups[compName] = { ops: [], totalCommission: 0, totalToInvoice: 0 };
+          }
+          let compValsRate = companiesMapByName[compName.toLowerCase()] || 0;
+          let estPay = Number(op.estimatedPayout || 0);
+          let diff = Math.max(0, compValsRate - estPay);
+
+          compGroups[compName].ops.push(op);
+          compGroups[compName].totalCommission += diff;
+          compGroups[compName].totalToInvoice += compValsRate;
+        }
+      });
+
+      let compKeys = Object.keys(compGroups);
+      if (compKeys.length === 0) {
+        card.style.display = 'none';
+        return;
+      }
+
+      card.style.display = 'block';
+      let html = '';
+
+      compKeys.forEach(compName => {
+        let group = compGroups[compName];
+        let state = managerInvoicesState[compName] || { isIssued: false, payoutId: '', paymentDate: '' };
+        let totalComm = Math.round(group.totalCommission * 100) / 100;
+        let totalToInv = Math.round(group.totalToInvoice * 100) / 100;
+
+        let actionHtml = '';
+        if (!state.isIssued) {
+          actionHtml = '<button style="background: #f1f3f5; color: #495057; border: 1px solid #ced4da; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; width: auto; margin: 0;" onclick="issueManagerInvoice(\'' + compName.replace(/'/g, "\\'") + '\')">Выпустить инвойс (Менеджер)</button>';
+        } else {
+          let deleteBtnStyle = (state.paymentDate && state.paymentDate.trim() !== '') ? 'display: none;' : '';
+          actionHtml = '<div style="display: inline-flex; align-items: center; gap: 6px;" id="mgr-invoice-block-' + state.payoutId + '">' +
+            '<a href="#" onclick="openInvoiceDocument(\'manager\', \'' + compName.replace(/'/g, "\\'") + '\', \'' + state.payoutId + '\', \'' + (state.paymentDate || '') + '\', event)" style="font-size: 11px; background: #e8f5e9; color: #2e7d32; padding: 3px 8px; border-radius: 4px; font-weight: bold; text-decoration: underline;" title="Открыть инвойс">' + state.payoutId + '</a>' +
+            '<input type="date" value="' + state.paymentDate + '" onchange="updateManagerPaymentDate(\'' + compName.replace(/'/g, "\\'") + '\', \'' + state.payoutId + '\', this.value)" style="padding: 3px 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px; width: 120px; display: inline-block; margin: 0;">' +
+            '<button type="button" class="delete-file-btn delete-mgr-inv-btn" style="width: 22px; height: 22px; font-size: 10px; ' + deleteBtnStyle + '" title="Удалить инвойс" onclick="deleteManagerInvoice(\'' + compName.replace(/'/g, "\\'") + '\', \'' + state.payoutId + '\')">✕</button>' +
+            '</div>';
+        }
+
+        html += '<div class="op-log-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">' +
+          '<div>' +
+          '<div style="font-weight: bold; font-size: 15px; color: #1a1a1a;">🏢 ' + compName + '</div>' +
+          '<div class="op-sub">Операторов в расчете: <b>' + group.ops.length + '</b> | Общая комиссия менеджера: <b style="color: #1b5e20;">' + totalComm + ' $</b> | Total to invoice: <b style="color: #1b5e20; font-size: 14px;">' + totalToInv + ' $</b></div>' +
+          '</div>' +
+          '<div>' + actionHtml + '</div>' +
+          '</div>';
+      });
+
+      container.innerHTML = html;
+    }
+
+    function issueManagerInvoice(compName, group) {
+      const month = currentEditingMonth;
+      let itemsList = [];
+      
+      let opsSource = (group && group.ops) ? group.ops : (window.appData && window.appData.operators ? window.appData.operators : currentOperators);
+      
+      opsSource.forEach(op => {
+        let opComp = String(op.company || '').trim().toLowerCase();
+        let targetComp = String(compName).trim().toLowerCase();
+        
+        if (!opComp || opComp === targetComp) {
+          let compValsRate = companiesMapByName[targetComp] || 0;
+          itemsList.push({
+            operatorId: op.id || "OP-" + Math.floor(Math.random() * 1000),
+            operatorName: op.name || op.operatorName || "Operator",
+            amount: compValsRate,
+            itemType: "Manager Commission",
+            details: "Operator " + (op.name || op.operatorName || "")
+          });
+        }
+      });
+
+      const payload = {
+        type: 'manager',
+        month: month,
+        payeeName: compName,
+        items: itemsList
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && (res.success || res.payoutId)) {
+            managerInvoicesState[compName] = {
+              isIssued: true,
+              payoutId: res.payoutId,
+              paymentDate: ''
+            };
+            recalcStatsAndUI();
+          } else {
+            alert('Ошибка выпуска менеджерского инвойса: ' + (res && res.error ? res.error : 'неизвестная ошибка'));
+          }
+        })
+        .withFailureHandler(err => {
+          alert('Ошибка связи с сервером: ' + err.message);
+        })
+        .issueInvoice(payload);
+    }
+
+    function updateManagerPaymentDate(compName, payoutId, newDate) {
+      if (managerInvoicesState[compName]) {
+        managerInvoicesState[compName].paymentDate = newDate;
+      }
+
+      const container = document.getElementById('mgr-invoice-block-' + payoutId);
+      if (container) {
+        const deleteBtn = container.querySelector('.delete-mgr-inv-btn');
+        if (deleteBtn) {
+          deleteBtn.style.display = (newDate && newDate.trim() !== '') ? 'none' : 'flex';
+        }
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success === false) {
+            alert('Ошибка обновления даты: ' + res.error);
+          }
+        })
+        .withFailureHandler(err => {
+          console.error("Error updating manager date:", err);
+        })
+        .updatePaymentDate(payoutId, newDate);
+    }
+
+    function deleteManagerInvoice(compName, payoutId) {
+      if (confirm('Удалить менеджерский инвойс ' + payoutId + '?')) {
+        google.script.run.withSuccessHandler(res => {
+          if (res && res.success) {
+            managerInvoicesState[compName] = { isIssued: false, payoutId: '', paymentDate: '' };
+            recalcStatsAndUI();
+          } else {
+            alert('Ошибка удаления: ' + (res ? res.error : 'неизвестная ошибка'));
+          }
+        }).deletePayoutInvoice(payoutId);
+      }
+    }
+
+    function loadOperatorsLogs() {
+      const monthInput = document.getElementById('reportMonth');
+      const month = monthInput ? monthInput.value : new Date().toISOString().slice(0, 7);
+      currentEditingMonth = month;
+      
+      let container = document.getElementById('operatorsLogsContainer');
+      if (!container) return;
+      container.innerHTML = '<div style="font-size:12px; color:#777;">Загрузка данных...</div>';
+
+      const filterSelectEl = document.getElementById('filterInvoiceFrom');
+      const filterVal = filterSelectEl ? filterSelectEl.value : 'ALL';
+
+      google.script.run
+        .withSuccessHandler(data => {
+          if (!data || !data.operators) {
+            container.innerHTML = '<div style="font-size:12px; color:#777;">Нет данных</div>';
+            recalcStatsAndUI();
+            return;
+          }
+          currentOperators = Array.isArray(data.operators) ? data.operators : [];
+          allOperatorsGlobal = Array.isArray(data.allOperators) ? data.allOperators : currentOperators;
+
+          if (data.lockedCompanies) {
+            managerInvoicesState = {};
+            for (let compKey in data.lockedCompanies) {
+              let info = data.lockedCompanies[compKey];
+              let originalCompName = globalCompanies.find(c => c.name.trim().toLowerCase() === compKey);
+              let compNameToUse = originalCompName ? originalCompName.name : compKey;
+              
+              managerInvoicesState[compNameToUse] = {
+                isIssued: info.isIssued,
+                payoutId: info.payoutId,
+                paymentDate: info.paymentDate || ''
+              };
+            }
+          }
+          
+          operatorsMap = {};
+          allOperatorsGlobal.forEach(op => { if (op && op.id) operatorsMap[String(op.id).trim()] = op; });
+          
+          let filteredOps = currentOperators.filter(op => {
+            let invFrom = String(op.invoiceFrom || 'individuals').trim().toLowerCase();
+            if (filterVal === 'INDIVIDUALS') {
+              return invFrom === '' || invFrom === '-' || invFrom === 'individuals' || invFrom.includes('individual');
+            }
+            if (filterVal !== 'ALL') {
+              return invFrom === filterVal.toLowerCase();
+            }
+            return true;
+          });
+
+          recalcStatsAndUI();
+
+          if (filteredOps.length === 0) {
+            container.innerHTML = '<div style="font-size:12px; color:#777;">Нет операторов по выбранному фильтру.</div>';
+          } else {
+            let html = '';
+            filteredOps.forEach(op => {
+              let safeId = String(op.id || '').trim();
+              let normH = op.normHours || 176;
+              let loggedH = op.loggedHours !== undefined ? op.loggedHours : normH;
+              let estPay = op.estimatedPayout !== undefined ? op.estimatedPayout : 0;
+              let isIssued = op.isIssued || false;
+
+              let ratesHtml = '';
+              if (op.rateBreakdown && op.rateBreakdown.length > 0) {
+                ratesHtml = '<div style="margin: 4px 0; padding: 6px 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
+                op.rateBreakdown.forEach(rb => {
+                  let rbTypeLower = String(rb.rateType || '').toLowerCase();
+                  let rbColor = rbTypeLower.includes('тренинг') ? 'color: #e65100;' : 
+                    (rbTypeLower.includes('terminated') ? 'color: #c62828;' : 'color: #2e7d32;');
+                  ratesHtml += '<div style="font-size: 11px; ' + rbColor + '">• Ставка: <b>' + rb.rateAmount + '$/мес</b> (' + rb.rateType + ') — ' + rb.hours + 'ч = <b>' + rb.payout + '$</b></div>';
+                });
+                ratesHtml += '</div>';
+              } else {
+                ratesHtml = '💰 Ставка: <b>' + (op.rate || 0) + '$/мес</b> (' + (op.rateType || 'Обычный') + ')<br>';
+              }
+
+              let valFrom = String(op.invoiceFrom || 'Individuals').trim();
+              let valTo = String(op.company || '').trim();
+
+              let isFromValid = valFrom && valFrom !== '-' && valFrom.toLowerCase() !== 'individuals';
+              let isToValid = valTo && valTo !== '-' && valTo.toLowerCase() !== 'undefined' && valTo.toLowerCase() !== 'null' && valTo !== 'none';
+
+              let invFromDisplay = isFromValid ? '🏢 Invoice From: <b>' + valFrom + '</b><br>' : '';
+              
+              let invToDisplay = '';
+              if (isToValid) {
+                let compValsRate = companiesMapByName[valTo.toLowerCase()] || 0;
+                let diff = Math.max(0, compValsRate - estPay);
+                invToDisplay = '🏢 Invoice To: <b>' + valTo + '</b> (Ставка компании: ' + compValsRate + '$ | Разница: <b style="color: #1b5e20;">+' + Math.round(diff * 100) / 100 + '$</b>)<br>';
+              }
+
+              let invoiceActionHtml = renderOperatorInvoiceAction(op);
+
+              html += '<div class="op-log-row" id="op-row-' + safeId + '">' +
+                '<div class="op-header-flex">' +
+                '<div class="op-name-container" style="align-items: center; gap: 8px; flex-wrap: wrap;">' +
+                '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (op.name || 'Без имени') + '</div>' +
+                '<span class="est-payout-text">' + estPay + ' $</span>' +
+                '<div class="op-invoice-action-container">' + invoiceActionHtml + '</div>' +
+                '</div>' +
+                '<button class="badge-btn ' + (isIssued ? '' : 'active-badge') + '" style="margin:0; background:' + (isIssued ? '#6c757d' : '') + '; color:' + (isIssued ? '#fff' : '') + '" onclick="openCalendar(\'' + safeId + '\', \'' + month + '\')">📅 Часы</button>' +
+                '</div>' +
+                '<div class="op-sub">' +
+                '⏱️ Отработано: <b>' + loggedH + 'ч</b> из ' + normH + 'ч<br>' +
+                ratesHtml +
+                invFromDisplay +
+                invToDisplay +
+                '</div>' +
+                '</div>';
+            });
+            container.innerHTML = html;
+          }
+
+          renderTeamTab();
+          populateComposeInvoiceFromCombo();
+          renderNewsRecipientsCheckboxes();
+          populateTicketTargetOperatorSelect();
+          populateMgrOperatorFilter();
+        })
+        .withFailureHandler(err => {
+          console.error("Error loading operators:", err);
+          container.innerHTML = '<div style="font-size:12px; color:#d32f2f;">Ошибка загрузки данных с сервера.</div>';
+          const badge = document.getElementById('operatorsCountBadge');
+          if (badge) badge.textContent = 'Всего: 0 | Выпущено: 0 | Оплачено: 0';
+        })
+        .getAppData(month);
+    }
+
+    function renderTeamTab() {
+      let teamContainer = document.getElementById('operatorsList');
+      if (!teamContainer) return;
+
+      const statusFilterEl = document.getElementById('teamStatusFilter');
+      const statusFilterVal = statusFilterEl ? statusFilterEl.value : 'Active';
+
+      let filteredTeam = (allOperatorsGlobal || []).filter(op => {
+        let active = isOperatorActive(op);
+        if (statusFilterVal === 'Active') return active;
+        if (statusFilterVal === 'NotActive') return !active;
+        return true;
+      });
+
+      let teamHtml = '';
+      filteredTeam.forEach(op => {
+        let safeId = String(op.id || '').trim();
+        let filesList = op.files || [];
+        
+        let teamRatesHtml = '';
+        if (op.ratesHistory && op.ratesHistory.length > 0) {
+          teamRatesHtml = '<div style="margin: 4px 0; color: #555;">💰 Ставки: ';
+          let rateParts = op.ratesHistory.map(r => '<b>' + r.rateAmount + '$</b> (' + r.rateType + ' с ' + r.startDate + ')');
+          teamRatesHtml += rateParts.join(' | ') + '</div>';
+        } else {
+          teamRatesHtml = '<div style="margin: 4px 0; color: #555;">💰 Ставка: <b>' + (op.rate || 0) + '$</b> (' + (op.rateType || 'Обычный') + ')</div>';
+        }
+
+        let filesDisplay = filesList.length > 0 ? '📎 Документы: <b>' + filesList.length + '</b><br>' : '';
+        let countryDisplay = op.country ? '📍 Страна: <b>' + op.country + '</b><br>' : '';
+        let emailWorkDisplay = op.emailWork ? '📧 Work Email: <b>' + op.emailWork + '</b><br>' : '';
+        let addressDisplay = op.address ? '🏠 Адрес:<br><div style="background:#f8f9fa; padding:4px 6px; border-radius:4px; margin:2px 0; border:1px solid #eee;">' + op.address.replace(/\n/g, '<br>') + '</div>' : '';
+        let emergencyDisplay = op.emergency ? '🚨 Emergency: ' + op.emergency + '<br>' : '';
+        let accountDisplay = op.accountNo ? '💳 Счет / Реквизиты:<br><div style="background:#f8f9fa; padding:4px 6px; border-radius:4px; margin:2px 0; border:1px solid #eee; font-family:monospace;">' + op.accountNo.replace(/\n/g, '<br>') + '</div>' : '';
+
+        teamHtml += '<div class="op-log-row">' +
+          '<div class="op-header-flex">' +
+          '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (op.name || 'Без имени') + '</div>' +
+          '</div>' +
+          '<div class="op-sub">' +
+          countryDisplay + emailWorkDisplay +
+          '📞 ' + (op.phone || '-') + ' | WA: ' + (op.whatsapp || '-') + ' | TG: ' + (op.telegram || '-') + '<br>' +
+          addressDisplay +
+          emergencyDisplay +
+          accountDisplay +
+          '🏢 From: ' + (op.invoiceFrom || 'Individuals') + ' | To: ' + (op.company || '-') + '<br>' +
+          teamRatesHtml +
+          filesDisplay +
+          '</div>' +
+          '</div>';
+      });
+      teamContainer.innerHTML = teamHtml || '<div style="font-size:12px; color:#777;">Нет операторов по выбранному фильтру</div>';
+    }
+
+    function renderOperatorInvoiceAction(op) {
+      let safeId = String(op.id || '').trim();
+      let month = currentEditingMonth;
+      let isIssued = op.isIssued || false;
+      let paymentDate = op.paymentDate || '';
+      let payoutId = op.payoutId || '';
+
+      if (op.payoutType === 'manager') {
+        isIssued = false;
+        payoutId = '';
+      }
+
+      if (!isIssued || !payoutId) {
+        return '<button style="background: #f1f3f5; color: #495057; border: 1px solid #ced4da; padding: 2px 6px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: normal; width: auto; margin: 0;" onclick="issueOperatorInvoice(\'' + safeId + '\', \'' + month + '\')">Issue Operator Invoice</button>';
+      } else {
+        let deleteBtnStyle = (paymentDate && paymentDate.trim() !== '') ? 'display: none;' : '';
+        return '<div style="display: inline-flex; align-items: center; gap: 6px;" id="invoice-block-' + payoutId + '">' +
+          '<a href="#" onclick="openInvoiceDocument(\'operator\', \'' + safeId + '\', \'' + payoutId + '\', \'' + paymentDate + '\', event)" style="font-size: 11px; background: #e8f5e9; color: #2e7d32; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-decoration: underline;" title="Открыть инвойс">' + payoutId + '</a>' +
+          '<input type="date" value="' + paymentDate + '" onchange="updatePaymentDateForInvoice(\'' + safeId + '\', \'' + payoutId + '\', this.value)" style="padding: 2px 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px; width: 110px; display: inline-block; margin: 0;">' +
+          '<button type="button" class="delete-file-btn delete-inv-btn" style="width: 20px; height: 20px; font-size: 10px; ' + deleteBtnStyle + '" title="Удалить инвойс" onclick="deleteInvoice(\'' + safeId + '\', \'' + payoutId + '\')">✕</button>' +
+          '</div>';
+      }
+    }
+
+    function openInvoiceDocument(type, entityId, payoutId, paymentDate, event) {
+      if (event) event.preventDefault();
+      
+      let payload = {
+        type: type, 
+        id: entityId,
+        payoutId: payoutId,
+        paymentDate: paymentDate,
+        month: currentEditingMonth
+      };
+
+      if (type === 'operator' && operatorsMap[entityId]) {
+        let op = operatorsMap[entityId];
+        payload.payeeName = op.name;
+        payload.amount = op.estimatedPayout;
+        payload.hours = op.loggedHours;
+        payload.address = op.address || '';       
+        payload.accountNo = op.accountNo || '';   
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success && res.url) {
+            window.open(res.url, '_blank');
+          } else {
+            alert('Не удалось открыть инвойс: ' + (res ? res.error : 'ошибка сервера'));
+          }
+        })
+        .withFailureHandler(err => {
+          alert('Ошибка связи с сервером: ' + err.message);
+        })
+        .getOrCreateInvoiceUrl(payload);
+    }
+
+    function openCalendar(opId, month) {
+      activeOperatorId = String(opId || '').trim();
+      currentEditingMonth = month || document.getElementById('reportMonth').value;
+      selectedDays = [];
+
+      let op = operatorsMap[activeOperatorId];
+      let isIssued = op ? op.isIssued : false;
+
+      if (!activeOperatorId) {
+        alert("Ошибка: ID оператора не найден.");
+        return;
+      }
+
+      document.getElementById('modalTitle').textContent = '📅 Учет часов (' + currentEditingMonth + ')' + (isIssued ? ' [ЗАМОРОЖЕНО]' : '');
+
+      google.script.run
+        .withSuccessHandler(logs => {
+          tempOperatorLogs = logs ? {...logs} : {};
+          renderCalendarGrid(currentEditingMonth, isIssued);
+          document.getElementById('calendarModal').style.display = 'flex';
+        })
+        .withFailureHandler(err => {
+          alert("Не удалось загрузить часы оператора.");
+        })
+        .getOperatorMonthLogs(activeOperatorId, currentEditingMonth);
+    }
+
+    function renderCalendarGrid(month, isIssued) {
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+      ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].forEach(d => {
+        let dh = document.createElement('div');
+        dh.className = 'cal-day-header';
+        dh.textContent = d;
+        grid.appendChild(dh);
+      });
+
+      let parts = month.match(/(\d{4})-(\d{2})/);
+      let year = parseInt(parts[1]), m = parseInt(parts[2]);
+      let daysInMonth = new Date(year, m, 0).getDate();
+      let firstDayIndex = new Date(year, m - 1, 1).getDay();
+      firstDayIndex = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+
+      for (let i = 0; i < firstDayIndex; i++) grid.appendChild(document.createElement('div'));
+
+      let monthFormatted = year + '-' + String(m).padStart(2, '0');
+      let activeOp = operatorsMap[activeOperatorId];
+      let opRates = activeOp ? (activeOp.ratesHistory || []) : [];
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        let dayFormatted = String(day).padStart(2, '0');
+        let dateStr = monthFormatted + '-' + dayFormatted;
+        
+        if (tempOperatorLogs[dateStr] === undefined) {
+          let dObj = new Date(year, m - 1, day);
+          let isWeekend = (dObj.getDay() === 0 || dObj.getDay() === 6);
+          tempOperatorLogs[dateStr] = { hours: isWeekend ? 0 : 8, note: '' };
+        }
+        
+        let cellData = tempOperatorLogs[dateStr];
+        
+        let rateType = 'Рабочий контракт';
+        if (opRates.length > 0) {
+          let sortedRates = [...opRates].sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+          let activeRate = sortedRates[0];
+          for (let r of sortedRates) {
+            if (r.startDate <= dateStr) {
+              activeRate = r;
+            } else {
+              break;
+            }
+          }
+          rateType = activeRate.rateType || 'Рабочий контракт';
+        }
+        let isTraining = String(rateType).toLowerCase().includes('тренинг');
+
+        let cell = document.createElement('div');
+        cell.className = 'cal-cell ' + (cellData.hours === 8 ? 'hours-8' : cellData.hours === 0 ? 'hours-0' : 'hours-other');
+        if (cellData.note) cell.classList.add('has-note');
+
+        if (selectedDays.includes(dateStr)) {
+          cell.classList.add('selected-day');
+        }
+
+        let badgeHtml = isTraining ? '<div class="cal-badge-training">Тр</div><div>' + day + '</div>' : '<div>' + day + '</div>';
+
+        cell.innerHTML = badgeHtml + '<div style="font-size:10px;">' + cellData.hours + 'ч</div>';
+        
+        if (!isIssued) {
+          cell.onclick = (e) => {
+            if (e.ctrlKey || e.metaKey) {
+              let idx = selectedDays.indexOf(dateStr);
+              if (idx > -1) {
+                selectedDays.splice(idx, 1);
+              } else {
+                selectedDays.push(dateStr);
+              }
+              renderCalendarGrid(currentEditingMonth, isIssued);
+              updateDayEditorTitle();
+            } else {
+              selectedDays = [dateStr];
+              selectDayForEdit(dateStr);
+              renderCalendarGrid(currentEditingMonth, isIssued);
+            }
+          };
+        } else {
+          cell.style.cursor = 'not-allowed';
+          cell.style.opacity = '0.8';
+        }
+        grid.appendChild(cell);
+      }
+
+      if (selectedDays.length > 0) {
+        document.getElementById('dayEditorBox').style.display = 'block';
+        updateDayEditorTitle();
+      } else {
+        document.getElementById('dayEditorBox').style.display = 'none';
+      }
+    }
+
+    function updateDayEditorTitle() {
+      const titleSpan = document.getElementById('editingDateStr');
+      if (selectedDays.length === 1) {
+        titleSpan.textContent = selectedDays[0];
+        document.getElementById('editDayHours').value = tempOperatorLogs[selectedDays[0]].hours;
+        document.getElementById('editDayNote').value = tempOperatorLogs[selectedDays[0]].note || '';
+      } else if (selectedDays.length > 1) {
+        titleSpan.textContent = 'Выбрано дней: ' + selectedDays.length + ' (массовое изменение)';
+      }
+    }
+
+    function selectDayForEdit(dateStr) {
+      selectedDays = [dateStr];
+      document.getElementById('editingDateStr').textContent = dateStr;
+      document.getElementById('editDayHours').value = tempOperatorLogs[dateStr].hours;
+      document.getElementById('editDayNote').value = tempOperatorLogs[dateStr].note || '';
+      document.getElementById('dayEditorBox').style.display = 'block';
+    }
+
+    function saveCurrentDayEdit() {
+      if (selectedDays.length === 0) return;
+      let h = Number(document.getElementById('editDayHours').value);
+      let n = document.getElementById('editDayNote').value;
+      
+      selectedDays.forEach(dateStr => {
+        tempOperatorLogs[dateStr] = { hours: isNaN(h) ? 0 : h, note: n };
+      });
+
+      let op = operatorsMap[activeOperatorId];
+      renderCalendarGrid(currentEditingMonth, op ? op.isIssued : false);
+    }
+
+    function closeCalendarWithoutSaving() {
+      document.getElementById('calendarModal').style.display = 'none';
+      selectedDays = [];
+    }
+
+    function closeCalendarModal() {
+      const opIdToUpdate = activeOperatorId;
+      google.script.run.withSuccessHandler(() => {
+        document.getElementById('calendarModal').style.display = 'none';
+        selectedDays = [];
+        
+        if (opIdToUpdate) {
+          refreshSingleOperatorCard(opIdToUpdate);
+        }
+        recalcStatsAndUI();
+      }).saveMonthLogs(activeOperatorId, currentEditingMonth, tempOperatorLogs);
+    }
+
+    function refreshSingleOperatorCard(opId) {
+      const month = currentEditingMonth || document.getElementById('reportMonth').value;
+      
+      google.script.run.withSuccessHandler(data => {
+        if (!data || !data.operators) return;
+        
+        let updatedOp = data.operators.find(o => String(o.id).trim() === String(opId).trim());
+        if (!updatedOp) return;
+
+        operatorsMap[String(opId).trim()] = updatedOp;
+        
+        let idx = currentOperators.findIndex(o => String(o.id).trim() === String(opId).trim());
+        if (idx !== -1) {
+          currentOperators[idx] = updatedOp;
+        }
+
+        let safeId = String(updatedOp.id || '').trim();
+        let normH = updatedOp.normHours || 176;
+        let loggedH = updatedOp.loggedHours !== undefined ? updatedOp.loggedHours : normH;
+        let estPay = updatedOp.estimatedPayout !== undefined ? updatedOp.estimatedPayout : 0;
+        let isIssued = updatedOp.isIssued || false;
+
+        let ratesHtml = '';
+        if (updatedOp.rateBreakdown && updatedOp.rateBreakdown.length > 0) {
+          ratesHtml = '<div style="margin: 4px 0; padding: 6px 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
+          updatedOp.rateBreakdown.forEach(rb => {
+            let rbTypeLower = String(rb.rateType || '').toLowerCase();
+            let rbColor = rbTypeLower.includes('тренинг') ? 'color: #e65100;' : 
+              (rbTypeLower.includes('terminated') ? 'color: #c62828;' : 'color: #2e7d32;');
+            ratesHtml += '<div style="font-size: 11px; ' + rbColor + '">• Ставка: <b>' + rb.rateAmount + '$/мес</b> (' + rb.rateType + ') — ' + rb.hours + 'ч = <b>' + rb.payout + '$</b></div>';
+          });
+          ratesHtml += '</div>';
+        } else {
+          ratesHtml = '💰 Ставка: <b>' + (updatedOp.rate || 0) + '$/мес</b> (' + (updatedOp.rateType || 'Обычный') + ')<br>';
+        }
+
+        let valFrom = String(updatedOp.invoiceFrom || 'Individuals').trim();
+        let valTo = String(updatedOp.company || '').trim();
+        let isFromValid = valFrom && valFrom !== '-' && valFrom.toLowerCase() !== 'individuals';
+        let isToValid = valTo && valTo !== '-' && valTo.toLowerCase() !== 'undefined' && valTo.toLowerCase() !== 'null' && valTo !== 'none';
+
+        let invFromDisplay = isFromValid ? '🏢 Invoice From: <b>' + valFrom + '</b><br>' : '';
+        let invToDisplay = '';
+        if (isToValid) {
+          let compValsRate = companiesMapByName[valTo.toLowerCase()] || 0;
+          let diff = Math.max(0, compValsRate - estPay);
+          invToDisplay = '🏢 Invoice To: <b>' + valTo + '</b> (Ставка компании: ' + compValsRate + '$ | Разница: <b style="color: #1b5e20;">+' + Math.round(diff * 100) / 100 + '$</b>)<br>';
+        }
+
+        let invoiceActionHtml = renderOperatorInvoiceAction(updatedOp);
+
+        let newRowHtml = '<div class="op-header-flex">' +
+          '<div class="op-name-container" style="align-items: center; gap: 8px; flex-wrap: wrap;">' +
+          '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (updatedOp.name || 'Без имени') + '</div>' +
+          '<span class="est-payout-text">' + estPay + ' $</span>' +
+          '<div class="op-invoice-action-container">' + invoiceActionHtml + '</div>' +
+          '</div>' +
+          '<button class="badge-btn ' + (isIssued ? '' : 'active-badge') + '" style="margin:0; background:' + (isIssued ? '#6c757d' : '') + '; color:' + (isIssued ? '#fff' : '') + '" onclick="openCalendar(\'' + safeId + '\', \'' + month + '\')">📅 Часы</button>' +
+          '</div>' +
+          '<div class="op-sub">' +
+          '⏱️ Отработано: <b>' + loggedH + 'ч</b> из ' + normH + 'ч<br>' +
+          ratesHtml +
+          invFromDisplay +
+          invToDisplay +
+          '</div>';
+
+        let rowElem = document.querySelector('#op-row-' + safeId);
+        if (rowElem) {
+          rowElem.innerHTML = newRowHtml;
+        }
+
+      }).getAppData(month);
+    }
+
+    function openOpModal(opId) {
+      const targetId = opId !== undefined && opId !== null ? String(opId).trim() : '';
+      let op = operatorsMap[targetId];
+
+      populateCompanyDropdowns();
+
+      if (op) {
+        document.getElementById('opModalTitle').textContent = 'Редактировать оператора';
+        document.getElementById('opId').value = op.id || targetId;
+        document.getElementById('opName').value = op.name || '';
+        document.getElementById('opPhone').value = op.phone || '';
+        document.getElementById('opWhatsapp').value = op.whatsapp || '';
+        document.getElementById('opTelegram').value = op.telegram || '';
+        document.getElementById('opEmail').value = op.email || '';
+        document.getElementById('opEmailWork').value = op.emailWork || '';
+        document.getElementById('opCountry').value = op.country || '';
+        document.getElementById('opAddress').value = op.address || '';
+        document.getElementById('opEmergency').value = op.emergency || '';
+        document.getElementById('opAccount').value = op.accountNo || '';
+        document.getElementById('opInvoiceFromSelect').value = op.invoiceFrom || 'Individuals';
+        document.getElementById('opCompanySelect').value = op.company || '';
+        document.getElementById('opRoleType').value = op.roleType || 'operator';
+        
+        loadOperatorRates(op.id || targetId, op.isIssued || false);
+        loadOperatorDocuments(op.id || targetId);
+      } else {
+        document.getElementById('opModalTitle').textContent = 'Добавить оператора';
+        document.getElementById('opId').value = '';
+        document.getElementById('opName').value = '';
+        document.getElementById('opPhone').value = '';
+        document.getElementById('opWhatsapp').value = '';
+        document.getElementById('opTelegram').value = '';
+        document.getElementById('opEmail').value = '';
+        document.getElementById('opEmailWork').value = '';
+        document.getElementById('opCountry').value = '';
+        document.getElementById('opAddress').value = '';
+        document.getElementById('opEmergency').value = '';
+        document.getElementById('opAccount').value = '';
+        document.getElementById('opInvoiceFromSelect').value = 'Individuals';
+        document.getElementById('opCompanySelect').value = '';
+        document.getElementById('opRoleType').value = 'operator';
+        
+        document.getElementById('operatorRatesList').innerHTML = '<span style="color: #999;">Сначала сохраните оператора</span>';
+        document.getElementById('operatorFilesList').innerHTML = '<span style="color: #999;">Сначала сохраните оператора</span>';
+      }
+      document.getElementById('opModal').style.display = 'flex';
+    }
+
+    function closeOpModal() { document.getElementById('opModal').style.display = 'none'; }
+
+    function loadOperatorRates(opId, isIssued) {
+      const container = document.getElementById('operatorRatesList');
+      container.innerHTML = 'Загрузка ставок...';
+      google.script.run.withSuccessHandler(rates => {
+        if (!rates || rates.length === 0) {
+          container.innerHTML = '<div style="color: #888; font-style: italic;">Нет ставок</div>';
+          return;
+        }
+        let html = '<div style="display: flex; flex-direction: column; gap: 4px;">';
+        rates.forEach(r => {
+          let deleteBtnHtml = isIssued ? '' : '<button type="button" class="delete-file-btn" onclick="deleteOperatorRate(\'' + r.rateId + '\')">✕</button>';
+          html += '<div style="display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 4px 6px; border-radius: 4px; border: 1px solid #e1e4e8;">' +
+            '<div><b>' + r.rateType + '</b>: ' + r.rateAmount + '$ (с ' + r.startDate + ')</div>' +
+            deleteBtnHtml +
+            '</div>';
+        });
+        container.innerHTML = html + '</div>';
+      }).getOperatorRates(opId);
+    }
+
+    function openRateAddModal() {
+      const opId = document.getElementById('opId').value;
+      if (!opId) { alert('Сначала сохраните оператора!'); return; }
+      
+      document.getElementById('rateId').value = '';
+      document.getElementById('rateAmount').value = '';
+      document.getElementById('rateStartDate').value = new Date().toISOString().slice(0, 10);
+      
+      const ratesListContainer = document.getElementById('operatorRatesList');
+      const ratesText = ratesListContainer ? ratesListContainer.innerText : '';
+      
+      const rateTypeSelect = document.getElementById('rateType');
+      if (rateTypeSelect) {
+        if (ratesText.includes('Тренинг')) {
+          rateTypeSelect.value = 'Рабочий контракт';
+        } else {
+          rateTypeSelect.value = 'Тренинг';
+        }
+      }
+
+      document.getElementById('rateModal').style.display = 'flex';
+    }
+
+    function closeRateModal() { document.getElementById('rateModal').style.display = 'none'; }
+
+    function submitOperatorRate() {
+      const opId = document.getElementById('opId').value;
+      const amountVal = document.getElementById('rateAmount').value;
+      
+      if (!opId) { 
+        alert('Ошибка: ID оператора не найден. Сначала сохраните профиль оператора.'); 
+        return; 
+      }
+      if (amountVal === '' || amountVal === null) {
+        alert('Ошибка: Заполните сумму ставки.');
+        return;
+      }
+
+      const rateData = {
+        rateId: document.getElementById('rateId').value,
+        operatorId: opId,
+        rateType: document.getElementById('rateType').value,
+        rateAmount: Number(amountVal),
+        startDate: document.getElementById('rateStartDate').value
+      };
+
+      google.script.run.withSuccessHandler(res => {
+        if (res && res.success) { 
+          closeRateModal(); 
+          let op = operatorsMap[opId];
+          loadOperatorRates(opId, op ? op.isIssued : false); 
+          
+          const monthInput = document.getElementById('reportMonth');
+          const month = monthInput ? monthInput.value : new Date().toISOString().slice(0, 7);
+          google.script.run.withSuccessHandler(data => {
+            if (data && data.operators) {
+              currentOperators = Array.isArray(data.operators) ? data.operators : [];
+              allOperatorsGlobal = Array.isArray(data.allOperators) ? data.allOperators : currentOperators;
+              operatorsMap = {};
+              allOperatorsGlobal.forEach(op => { if (op && op.id) operatorsMap[String(op.id).trim()] = op; });
+              renderTeamTab();
+              populateComposeInvoiceFromCombo();
+              renderNewsRecipientsCheckboxes();
+              populateTicketTargetOperatorSelect();
+              populateMgrOperatorFilter();
+            }
+          }).getAppData(month);
+        } else { 
+          alert('Ошибка: ' + (res ? res.error : 'неизвестная ошибка')); 
+        }
+      }).saveOperatorRate(rateData);
+    }
+
+    function deleteOperatorRate(rateId) {
+      if (confirm('Удалить ставку?')) {
+        const opId = document.getElementById('opId').value;
+        google.script.run.withSuccessHandler(() => {
+          let op = operatorsMap[opId];
+          loadOperatorRates(opId, op ? op.isIssued : false);
+          
+          const monthInput = document.getElementById('reportMonth');
+          const month = monthInput ? monthInput.value : new Date().toISOString().slice(0, 7);
+          google.script.run.withSuccessHandler(data => {
+            if (data && data.operators) {
+              currentOperators = Array.isArray(data.operators) ? data.operators : [];
+              allOperatorsGlobal = Array.isArray(data.allOperators) ? data.allOperators : currentOperators;
+              operatorsMap = {};
+              allOperatorsGlobal.forEach(op => { if (op && op.id) operatorsMap[String(op.id).trim()] = op; });
+              renderTeamTab();
+              populateComposeInvoiceFromCombo();
+              renderNewsRecipientsCheckboxes();
+              populateTicketTargetOperatorSelect();
+              populateMgrOperatorFilter();
+            }
+          }).getAppData(month);
+        }).deleteOperatorRate(rateId);
+      }
+    }
+
+    function issueOperatorInvoice(opId, month) {
+      const op = operatorsMap[opId];
+      if (!op) return;
+
+      const payload = {
+        type: 'operator',
+        month: month,
+        payeeName: op.name,
+        items: [{
+          operatorId: op.id,
+          operatorName: op.name,
+          amount: op.estimatedPayout,
+          managerCommission: op.managerCommission || 0,
+          details: 'Часы: ' + op.loggedHours + 'ч.'
+        }]
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && (res.success || res.payoutId)) {
+            op.isIssued = true;
+            op.payoutId = res.payoutId;
+            op.paymentDate = '';
+
+            const rowElem = document.querySelector('#op-row-' + opId);
+            if (rowElem) {
+              const actionContainer = rowElem.querySelector('.op-invoice-action-container');
+              if (actionContainer) {
+                actionContainer.innerHTML = renderOperatorInvoiceAction(op);
+              }
+              const calBtn = rowElem.querySelector('.badge-btn');
+              if (calBtn) {
+                calBtn.classList.remove('active-badge');
+                calBtn.style.background = '#6c757d';
+                calBtn.style.color = '#fff';
+              }
+            }
+            recalcStatsAndUI();
+          } else {
+            alert('Ошибка выпуска инвойса: ' + (res && res.error ? res.error : 'неизвестная ошибка'));
+          }
+        })
+        .withFailureHandler(err => {
+          alert('Ошибка связи с сервером: ' + err.message);
+        })
+        .issueInvoice(payload);
+    }
+
+    function updatePaymentDateForInvoice(opId, payoutId, newDate) {
+      const op = operatorsMap[opId];
+      if (op) {
+        op.paymentDate = newDate;
+      }
+
+      const container = document.getElementById('invoice-block-' + payoutId);
+      if (container) {
+        const deleteBtn = container.querySelector('.delete-inv-btn');
+        if (deleteBtn) {
+          deleteBtn.style.display = (newDate && newDate.trim() !== '') ? 'none' : 'flex';
+        }
+      }
+
+      recalcStatsAndUI();
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success === false) {
+            alert('Ошибка обновления даты: ' + res.error);
+          }
+        })
+        .withFailureHandler(err => {
+          console.error("Error updating date:", err);
+        })
+        .updatePaymentDate(payoutId, newDate);
+    }
+
+    function deleteInvoice(opId, payoutId) {
+      if (confirm('Удалить инвойс ' + payoutId + '? Часы оператора снова станут доступны для редактирования.')) {
+        google.script.run.withSuccessHandler(res => {
+          if (res && res.success) {
+            let op = operatorsMap[opId];
+            if (op) {
+              op.isIssued = false;
+              op.payoutId = '';
+              op.paymentDate = '';
+
+              const rowElem = document.querySelector('#op-row-' + opId);
+              if (rowElem) {
+                const actionContainer = rowElem.querySelector('.op-invoice-action-container');
+                if (actionContainer) {
+                  actionContainer.innerHTML = renderOperatorInvoiceAction(op);
+                }
+                const calBtn = rowElem.querySelector('.badge-btn');
+                if (calBtn) {
+                  calBtn.classList.add('active-badge');
+                  calBtn.style.background = '';
+                  calBtn.style.color = '';
+                }
+              }
+              recalcStatsAndUI();
+            }
+          } else {
+            alert('Ошибка удаления: ' + (res ? res.error : 'неизвестная ошибка'));
+          }
+        }).deletePayoutInvoice(payoutId);
+      }
+    }
+
+    function loadOperatorDocuments(opId) {
+      const container = document.getElementById('operatorFilesList');
+      container.innerHTML = 'Загрузка документов...';
+      google.script.run.withSuccessHandler(files => {
+        if (!files || files.length === 0) {
+          container.innerHTML = '<div style="color: #888; font-style: italic;">Нет документов</div>';
+          return;
+        }
+        let html = '<div style="display: flex; flex-direction: column; gap: 4px;">';
+        files.forEach(f => {
+          html += '<div style="display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 4px 6px; border-radius: 4px; border: 1px solid #e1e4e8;">' +
+            '<div><a href="' + f.fileUrl + '" target="_blank">' + f.fileName + '</a> (' + f.fileType + ')</div>' +
+            '<button type="button" class="delete-file-btn" onclick="deleteDocument(\'' + f.fileId + '\')">✕</button>' +
+            '</div>';
+        });
+        container.innerHTML = html + '</div>';
+      }).getOperatorFiles(opId);
+    }
+
+    function openUploadSubModal() {
+      if (!document.getElementById('opId').value) { alert('Сначала сохраните оператора!'); return; }
+      document.getElementById('uploadFileModal').style.display = 'flex';
+    }
+
+    function closeUploadSubModal() { document.getElementById('uploadFileModal').style.display = 'none'; }
+
+    function processAndUploadFile(forceOverwrite) {
+      const opId = document.getElementById('opId').value;
+      const fileInput = document.getElementById('fileInputNode');
+      if (!fileInput.files || fileInput.files.length === 0) { alert('Выберите файл!'); return; }
+      const file = fileInput.files[0];
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        google.script.run.withSuccessHandler(res => {
+          if (res.duplicate && !forceOverwrite) {
+            if (confirm('Заменить существующий файл?')) processAndUploadFile(true);
+            return;
+          }
+          closeUploadSubModal();
+          loadOperatorDocuments(opId);
+          loadOperatorsLogs();
+        }).uploadOperatorDocument({
+          operatorId: opId,
+          fileType: document.getElementById('uploadFileType').value,
+          fileName: file.name,
+          mimeType: file.type,
+          base64Data: e.target.result.split(',')[1],
+          forceOverwrite: forceOverwrite
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function deleteDocument(fileId) {
+      if (confirm('Удалить документ?')) {
+        google.script.run.withSuccessHandler(() => {
+          loadOperatorDocuments(document.getElementById('opId').value);
+          loadOperatorsLogs();
+        }).deleteDocument(fileId);
+      }
+    }
+
+    function submitOperator() {
+      const invFromVal = document.getElementById('opInvoiceFromSelect').value;
+      const targetId = document.getElementById('opId').value;
+      const opData = {
+        id: targetId,
+        name: document.getElementById('opName').value,
+        phone: document.getElementById('opPhone').value,
+        whatsapp: document.getElementById('opWhatsapp').value,
+        telegram: document.getElementById('opTelegram').value,
+        email: document.getElementById('opEmail').value,
+        emailWork: document.getElementById('opEmailWork').value,
+        country: document.getElementById('opCountry').value,
+        address: document.getElementById('opAddress').value,
+        emergency: document.getElementById('opEmergency').value,
+        accountNo: document.getElementById('opAccount').value,
+        company: document.getElementById('opCompanySelect').value,
+        invoiceFrom: invFromVal ? invFromVal : 'Individuals',
+        roleType: document.getElementById('opRoleType').value
+      };
+      if(!opData.name) { alert('Заполните ФИО!'); return; }
+
+      google.script.run.withSuccessHandler(res => {
+        alert('Сохранено!');
+        closeOpModal();
+        
+        const savedOpId = targetId || (res && res.id ? res.id : null);
+        
+        if (savedOpId) {
+          refreshSingleOperatorCard(savedOpId);
+          recalcStatsAndUI();
+        } else {
+          loadOperatorsLogs();
+        }
+
+      }).saveOperator(opData);
+    }
+
+    function openCompModal(id, name, details, type, valsRate) {
+      if (id) {
+        document.getElementById('compModalTitle').textContent = 'Редактировать компанию';
+        document.getElementById('compId').value = id;
+        document.getElementById('compName').value = name || '';
+        document.getElementById('compDetails').value = details || '';
+        document.getElementById('compType').value = type || 'Invoice To';
+        document.getElementById('compValsRate').value = valsRate || '';
+      } else {
+        document.getElementById('compModalTitle').textContent = 'Новая компания';
+        document.getElementById('compId').value = '';
+        document.getElementById('compName').value = '';
+        document.getElementById('compDetails').value = '';
+        document.getElementById('compType').value = 'Invoice To';
+        document.getElementById('compValsRate').value = '';
+      }
+      document.getElementById('compModal').style.display = 'flex';
+    }
+
+    function closeCompModal() { document.getElementById('compModal').style.display = 'none'; }
+
+    function submitCompany() {
+      const compData = {
+        id: document.getElementById('compId').value,
+        name: document.getElementById('compName').value,
+        type: document.getElementById('compType').value,
+        valsRate: document.getElementById('compValsRate').value,
+        details: document.getElementById('compDetails').value
+      };
+      if(!compData.name) { alert('Введите название!'); return; }
+      google.script.run.withSuccessHandler(() => {
+        alert('Сохранено!');
+        closeCompModal();
+        loadCompaniesView();
+        loadCompaniesDataAndInit();
+      }).addCompany(compData);
+    }
+  </script>
+  <?!= HtmlService.createHtmlOutputFromFile('TrainingDashboard').getContent(); ?>
+</body>
+</html>

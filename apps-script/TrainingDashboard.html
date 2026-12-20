@@ -1,0 +1,522 @@
+<!-- Training dashboard for the manager portal. Included into Index.html as the 5th view (view-4). -->
+<style>
+  #view-4 { max-width: 960px; }
+  .tr-kpis { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .tr-kpi { flex: 1; min-width: 110px; background: #f4f6fb; border-radius: 10px; padding: 10px; text-align: center; }
+  .tr-kpi b { display: block; font-size: 22px; color: #1f242d; }
+  .tr-kpi span { font-size: 12px; color: #666; }
+  .tr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tr-table th, .tr-table td { text-align: left; padding: 7px 6px; border-top: 1px solid #eef0f3; vertical-align: middle; }
+  .tr-table th { font-size: 12px; color: #777; border-top: none; }
+  .tr-table td.tr-c, .tr-table th.tr-c { text-align: center; }
+  .tr-bar { height: 6px; background: #e8ebf0; border-radius: 4px; overflow: hidden; min-width: 70px; }
+  .tr-bar > div { height: 100%; background: #4A52F6; }
+  .tr-warn { color: #c62828; font-weight: 600; }
+  .tr-muted { color: #888; font-size: 12px; }
+  .tr-form { display: none; background: #f8f9fc; border: 1px solid #e3e7ef; border-radius: 10px; padding: 12px; margin: 10px 0; }
+  .tr-form.open { display: block; }
+  .tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .tr-grid .full { grid-column: 1 / -1; }
+  .tr-form label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 3px; }
+  .tr-form input, .tr-form select, .tr-form textarea { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #d5dae0; border-radius: 6px; font-size: 13px; font-family: inherit; }
+  .tr-form textarea { min-height: 90px; resize: vertical; }
+  .tr-form .tr-check { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+  .tr-form .tr-check input { width: auto; }
+  .tr-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .tr-actions button { width: auto; }
+  .tr-err { color: #c62828; font-size: 12px; margin-top: 6px; }
+  .tr-pill { font-size: 11px; padding: 2px 7px; border-radius: 9px; background: #eef1f5; color: #555; }
+  .tr-pill.pub { background: #e6f4ea; color: #2e7d32; }
+  .tr-lock { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #c62828; }
+  .tr-lock button { width: auto; margin: 0; padding: 3px 8px; font-size: 11px; }
+  .tr-access input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+  .tr-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .tr-toolbar select, .tr-toolbar input:not([type=checkbox]) { width: auto; min-width: 180px; padding: 6px 8px; border: 1px solid #d5dae0; border-radius: 6px; font-size: 13px; }
+  .tr-toolbar button { width: auto; margin: 0; }
+  .tr-toolbar .tr-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .tr-toolbar .tr-check input { width: auto; }
+  .tr-acc-list { max-height: 420px; overflow-y: auto; border: 1px solid #eef0f3; border-radius: 8px; }
+  .tr-access tr.sel td { background: #f1f3ff; }
+  .tr-access .tr-pill { margin: 0 4px 2px 0; display: inline-block; }
+</style>
+
+<div class="view" id="view-4">
+  <div class="card">
+    <h2>
+      <span>🎓 Обучение</span>
+      <button type="button" class="ghost" id="trRefreshBtn">Обновить</button>
+    </h2>
+    <div class="tr-kpis">
+      <div class="tr-kpi"><b id="trKpiPeople">–</b><span>Назначений</span></div>
+      <div class="tr-kpi"><b id="trKpiFinished">–</b><span>Завершили</span></div>
+      <div class="tr-kpi"><b id="trKpiProgress">–</b><span>В процессе</span></div>
+      <div class="tr-kpi"><b id="trKpiNotStarted">–</b><span>Не начали</span></div>
+    </div>
+    <div class="tr-muted" id="trStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span>Сотрудники</span></h2>
+    <div class="tr-muted">Здесь только те, кому назначен курс в блоке «Доступ к курсам» ниже.</div>
+    <table class="tr-table">
+      <thead><tr><th>Имя</th><th>Курс</th><th>Прогресс</th><th>Уроки</th><th>Сейчас</th><th>Активность</th></tr></thead>
+      <tbody id="trPeopleBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2><span>Доступ к курсам</span></h2>
+    <div class="tr-muted">Отметьте людей в списке, выберите курс (или «Все курсы») и нажмите «Назначить» или «Снять». Если снять курс, прогресс и результаты тестов не удаляются. Курсы берутся из поля «Курс» у уроков.</div>
+    <div class="tr-toolbar">
+      <select id="trAccCourse"></select>
+      <input id="trAccSearch" placeholder="Поиск по имени" />
+      <label class="tr-check"><input type="checkbox" id="trAccShowInactive" /> показать неактивных</label>
+    </div>
+    <div class="tr-toolbar">
+      <button type="button" class="ghost" id="trAccAll">Выбрать всех в списке</button>
+      <button type="button" class="ghost" id="trAccNone">Снять выбор</button>
+      <span class="tr-muted" id="trAccCount"></span>
+      <span style="flex:1"></span>
+      <button type="button" id="trAccAssign">Назначить</button>
+      <button type="button" class="ghost" id="trAccRemove">Снять</button>
+    </div>
+    <div class="tr-err" id="trAccError"></div>
+    <div class="tr-acc-list">
+      <table class="tr-table tr-access">
+        <thead><tr><th style="width:28px"></th><th>Оператор</th><th>Назначенные курсы</th></tr></thead>
+        <tbody id="trAccessBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span>Уроки и тесты</span></h2>
+    <div class="tr-muted">«Открыли, но не завершили» подсказывает, где материал трудный или слишком длинный.</div>
+    <table class="tr-table">
+      <thead><tr><th>Курс / модуль</th><th>Урок</th><th class="tr-c">Открыли</th><th class="tr-c">Завершили</th><th class="tr-c">Не завершили</th><th class="tr-c">Попыток теста</th><th class="tr-c">Средний балл</th></tr></thead>
+      <tbody id="trLessonsBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2><span>Сложные вопросы</span></h2>
+    <div class="tr-muted">Вопросы, на которые чаще всего отвечают неправильно.</div>
+    <table class="tr-table">
+      <thead><tr><th>Урок</th><th>Вопрос</th><th class="tr-c">Ошибок</th></tr></thead>
+      <tbody id="trHardBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>Управление уроками</span>
+      <button type="button" class="ghost" id="trAddLessonBtn">+ Добавить урок</button>
+    </h2>
+
+    <div class="tr-form" id="trLessonForm">
+      <div class="tr-grid">
+        <div class="full">
+          <label for="trfCourse">Курс</label>
+          <input id="trfCourse" list="trCoursesList" placeholder="Например: Case Coordinator" />
+          <datalist id="trCoursesList"></datalist>
+        </div>
+        <div>
+          <label for="trfModule">Модуль</label>
+          <input id="trfModule" list="trModulesList" placeholder="Например: Welcome" />
+          <datalist id="trModulesList"></datalist>
+        </div>
+        <div>
+          <label for="trfModuleOrder">Номер модуля</label>
+          <input id="trfModuleOrder" type="number" min="1" />
+        </div>
+        <div class="full">
+          <label for="trfTitle">Название урока</label>
+          <input id="trfTitle" />
+        </div>
+        <div>
+          <label for="trfType">Тип материала</label>
+          <select id="trfType">
+            <option value="external">Внешняя ссылка (SharePoint, сайт)</option>
+            <option value="video">Видео (YouTube)</option>
+            <option value="audio">Аудио</option>
+            <option value="pdf">Презентация / PDF</option>
+            <option value="text">Текст (пишется ниже)</option>
+          </select>
+        </div>
+        <div>
+          <label for="trfOrder">Порядок в модуле</label>
+          <input id="trfOrder" type="number" min="1" />
+        </div>
+        <div class="full">
+          <label for="trfUrl">Ссылка на материал (https://…)</label>
+          <input id="trfUrl" placeholder="https://" />
+        </div>
+        <div>
+          <label for="trfDuration">Длительность, мин</label>
+          <input id="trfDuration" type="number" min="0" />
+        </div>
+        <div>
+          <label for="trfStatus">Статус</label>
+          <select id="trfStatus">
+            <option value="draft">Черновик (не виден операторам)</option>
+            <option value="published">Опубликован</option>
+          </select>
+        </div>
+        <div>
+          <label for="trfCheck">Проверка после урока</label>
+          <select id="trfCheck">
+            <option value="confirm">Кнопка «Изучил»</option>
+            <option value="quiz">Тест (вопросы из листа Training_Quiz)</option>
+          </select>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <label class="tr-check"><input type="checkbox" id="trfRequired" checked /> Обязательный урок</label>
+        </div>
+        <div class="full">
+          <label for="trfDesc">Описание (для типа «Текст» — сам текст урока)</label>
+          <textarea id="trfDesc"></textarea>
+        </div>
+      </div>
+      <div class="tr-err" id="trfError"></div>
+      <div class="tr-actions">
+        <button type="button" id="trfSaveBtn">Сохранить</button>
+        <button type="button" class="ghost" id="trfCancelBtn">Отмена</button>
+      </div>
+    </div>
+
+    <table class="tr-table">
+      <thead><tr><th>Курс / модуль</th><th>№</th><th>Урок</th><th>Проверка</th><th>Статус</th><th></th></tr></thead>
+      <tbody id="trAdminBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const IDLE_WARN_DAYS = 3;
+    const f = function (id) { return document.getElementById(id); };
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined && text !== null) n.textContent = String(text);
+      return n;
+    }
+    function cell(tr, content, cls) {
+      const td = el('td', cls || '');
+      if (content instanceof Node) td.appendChild(content); else td.textContent = content == null ? '' : String(content);
+      tr.appendChild(td);
+      return td;
+    }
+    function emptyRow(body, text, cls) { const tr = el('tr'); cell(tr, text, cls || 'tr-muted').colSpan = 8; body.appendChild(tr); }
+    function errText(err) { return err && err.message ? err.message : String(err); }
+
+    /* ---------- Dashboard ---------- */
+    function render(data) {
+      f('trKpiPeople').textContent = data.summary.people;
+      f('trKpiFinished').textContent = data.summary.finished;
+      f('trKpiProgress').textContent = data.summary.inProgress;
+      f('trKpiNotStarted').textContent = data.summary.notStarted;
+      f('trStatus').textContent = 'Опубликовано уроков: ' + data.summary.lessons +
+        ' · тест сдан при ' + data.passPercent + '% · попыток: ' + data.maxAttempts + ' · обновлено ' + data.generatedAt;
+
+      const pb = f('trPeopleBody');
+      pb.replaceChildren();
+      if (!data.people.length) emptyRow(pb, 'Пока никому не назначен курс.');
+      data.people.forEach(function (p) {
+        const tr = el('tr');
+        const nameBox = el('div', '', p.name);
+        if (p.inactive) nameBox.appendChild(el('div', 'tr-muted', 'неактивен'));
+        if (p.noTelegram) nameBox.appendChild(el('div', 'tr-warn', 'нет Telegram в Operators'));
+        p.lockedQuizzes.forEach(function (q) {
+          const box = el('div', 'tr-lock', '🔒 тест «' + q.title + '»: попытки исчерпаны' + (q.best != null ? ' (лучший ' + q.best + '%)' : ''));
+          const b = el('button', 'ghost', 'Дать попытки');
+          b.type = 'button';
+          b.addEventListener('click', function () {
+            b.disabled = true;
+            google.script.run
+              .withSuccessHandler(load)
+              .withFailureHandler(function (err) { b.disabled = false; alert(errText(err)); })
+              .training_admin_unlockQuiz(p.tgId, q.lessonId, p.name);
+          });
+          box.appendChild(b);
+          nameBox.appendChild(box);
+        });
+        cell(tr, nameBox);
+        cell(tr, p.course, 'tr-muted');
+        const bar = el('div', 'tr-bar'); const fill = el('div'); fill.style.width = p.percent + '%'; bar.appendChild(fill);
+        cell(tr, bar);
+        cell(tr, p.done + '/' + p.total);
+        cell(tr, p.currentModule || '—');
+        const idle = p.idleDays;
+        const actText = !p.lastActivity ? 'не начинал(а)' : (idle === 0 ? 'сегодня' : idle + ' дн. назад');
+        const warn = p.state !== 'finished' && (!p.lastActivity || (idle != null && idle >= IDLE_WARN_DAYS));
+        cell(tr, actText, warn ? 'tr-warn' : 'tr-muted');
+        pb.appendChild(tr);
+      });
+
+      const lb = f('trLessonsBody');
+      lb.replaceChildren();
+      if (!data.lessons.length) emptyRow(lb, 'Нет опубликованных уроков.');
+      data.lessons.forEach(function (l) {
+        const tr = el('tr');
+        cell(tr, l.course + ' / ' + l.module, 'tr-muted');
+        cell(tr, l.title);
+        cell(tr, l.opened, 'tr-c');
+        cell(tr, l.completed, 'tr-c');
+        const stuck = l.opened - l.completed;
+        cell(tr, stuck, 'tr-c' + (stuck > 0 ? ' tr-warn' : ''));
+        cell(tr, l.check === 'quiz' ? l.attempts : '—', 'tr-c');
+        cell(tr, l.avgScore == null ? '—' : l.avgScore + '%', 'tr-c');
+        lb.appendChild(tr);
+      });
+
+      const hb = f('trHardBody');
+      hb.replaceChildren();
+      if (!data.hardQuestions.length) emptyRow(hb, 'Ошибок в тестах пока нет.');
+      data.hardQuestions.forEach(function (q) {
+        const tr = el('tr');
+        cell(tr, q.lessonId, 'tr-muted');
+        cell(tr, q.text);
+        cell(tr, q.wrong, 'tr-c tr-warn');
+        hb.appendChild(tr);
+      });
+    }
+
+    function load() {
+      f('trStatus').textContent = 'Загрузка…';
+      google.script.run
+        .withSuccessHandler(render)
+        .withFailureHandler(function (err) { f('trStatus').textContent = 'Ошибка: ' + errText(err); })
+        .training_getDashboard();
+    }
+
+    /* ---------- Access to courses ---------- */
+    const ALL_COURSES = '__all__';
+    let accessData = { courses: [], operators: [] };
+    const accSelected = {};
+
+    function accVisible() {
+      const q = f('trAccSearch').value.trim().toLowerCase();
+      const showInactive = f('trAccShowInactive').checked;
+      return accessData.operators.filter(function (o) {
+        if (!showInactive && !o.active) return false;
+        return !q || o.name.toLowerCase().indexOf(q) > -1;
+      });
+    }
+
+    function accUpdateCount() {
+      const n = Object.keys(accSelected).length;
+      f('trAccCount').textContent = n ? 'Выбрано: ' + n : '';
+    }
+
+    function renderAccessList() {
+      const body = f('trAccessBody');
+      body.replaceChildren();
+      if (!accessData.courses.length) { emptyRow(body, 'Сначала добавьте уроки: курсы берутся из уроков.'); return; }
+      const list = accVisible();
+      if (!list.length) { emptyRow(body, 'Никого не найдено.'); return; }
+      list.forEach(function (o) {
+        const tr = el('tr', accSelected[o.id] ? 'sel' : '');
+        const box = el('input');
+        box.type = 'checkbox';
+        box.checked = !!accSelected[o.id];
+        box.addEventListener('change', function () {
+          if (box.checked) accSelected[o.id] = true; else delete accSelected[o.id];
+          tr.className = box.checked ? 'sel' : '';
+          accUpdateCount();
+        });
+        cell(tr, box, 'tr-c');
+        const name = el('div', '', o.name);
+        const notes = [];
+        if (!o.hasTelegram) notes.push('нет Telegram в Operators: не сможет открыть обучение');
+        if (!o.active) notes.push('неактивен');
+        if (notes.length) name.appendChild(el('div', 'tr-muted', notes.join(' · ')));
+        cell(tr, name);
+        const pills = el('div');
+        if (!o.courses.length) pills.appendChild(el('span', 'tr-muted', '—'));
+        o.courses.slice().sort().forEach(function (c) { pills.appendChild(el('span', 'tr-pill pub', c)); });
+        cell(tr, pills);
+        body.appendChild(tr);
+      });
+    }
+
+    function renderAccess(data) {
+      accessData = data;
+      const sel = f('trAccCourse');
+      const prev = sel.value;
+      sel.replaceChildren();
+      data.courses.forEach(function (c) { const o = el('option', '', c); o.value = c; sel.appendChild(o); });
+      if (data.courses.length > 1) { const o = el('option', '', 'Все курсы'); o.value = ALL_COURSES; sel.appendChild(o); }
+      if (prev && Array.prototype.some.call(sel.options, function (o) { return o.value === prev; })) sel.value = prev;
+      Object.keys(accSelected).forEach(function (id) {
+        if (!data.operators.some(function (o) { return o.id === id; })) delete accSelected[id];
+      });
+      accUpdateCount();
+      renderAccessList();
+    }
+
+    function accApply(on) {
+      const ids = Object.keys(accSelected);
+      const course = f('trAccCourse').value;
+      f('trAccError').textContent = '';
+      if (!ids.length) { f('trAccError').textContent = 'Отметьте людей в списке.'; return; }
+      if (!course) { f('trAccError').textContent = 'Выберите курс.'; return; }
+      const courses = course === ALL_COURSES ? accessData.courses.slice() : [course];
+      const btns = [f('trAccAssign'), f('trAccRemove')];
+      btns.forEach(function (b) { b.disabled = true; });
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btns.forEach(function (b) { b.disabled = false; });
+          f('trAccError').textContent = '';
+          f('trAccCount').textContent = on ? 'Назначено: ' + res.added : 'Снято: ' + res.removed;
+          Object.keys(accSelected).forEach(function (id) { delete accSelected[id]; });
+          loadAccess();
+          load();
+        })
+        .withFailureHandler(function (err) {
+          btns.forEach(function (b) { b.disabled = false; });
+          f('trAccError').textContent = errText(err);
+        })
+        .training_admin_setAccessBulk(ids, courses, on);
+    }
+
+    f('trAccSearch').addEventListener('input', renderAccessList);
+    f('trAccShowInactive').addEventListener('change', renderAccessList);
+    f('trAccAll').addEventListener('click', function () {
+      accVisible().forEach(function (o) { accSelected[o.id] = true; });
+      accUpdateCount(); renderAccessList();
+    });
+    f('trAccNone').addEventListener('click', function () {
+      Object.keys(accSelected).forEach(function (id) { delete accSelected[id]; });
+      accUpdateCount(); renderAccessList();
+    });
+    f('trAccAssign').addEventListener('click', function () { accApply(true); });
+    f('trAccRemove').addEventListener('click', function () { accApply(false); });
+
+    function loadAccess() {
+      google.script.run
+        .withSuccessHandler(renderAccess)
+        .withFailureHandler(function (err) { const b = f('trAccessBody'); b.replaceChildren(); emptyRow(b, 'Ошибка: ' + errText(err), 'tr-warn'); })
+        .training_admin_getAccess();
+    }
+
+    /* ---------- Lesson management ---------- */
+    let adminData = { lessons: [], modules: [], courses: [] };
+    let editingId = '';
+
+    function renderAdmin(data) {
+      adminData = data;
+      const cl = f('trCoursesList'); cl.replaceChildren();
+      data.courses.forEach(function (c) { const o = el('option'); o.value = c; cl.appendChild(o); });
+      const dl = f('trModulesList'); dl.replaceChildren();
+      data.modules.forEach(function (m) { const o = el('option'); o.value = m.name; dl.appendChild(o); });
+
+      const body = f('trAdminBody');
+      body.replaceChildren();
+      if (!data.lessons.length) emptyRow(body, 'Уроков пока нет.');
+      data.lessons.forEach(function (l) {
+        const tr = el('tr');
+        cell(tr, l.course + ' / ' + l.moduleOrder + '. ' + l.module, 'tr-muted');
+        cell(tr, l.order);
+        const t = el('div', '', l.title);
+        if (!l.required) t.appendChild(el('div', 'tr-muted', 'необязательный'));
+        cell(tr, t);
+        cell(tr, l.check === 'quiz' ? 'тест' : 'кнопка', 'tr-muted');
+        cell(tr, el('span', 'tr-pill' + (l.status === 'published' ? ' pub' : ''), l.status === 'published' ? 'опубликован' : 'черновик'));
+        const btn = el('button', 'ghost', 'Изменить');
+        btn.type = 'button';
+        btn.addEventListener('click', function () { openForm(l); });
+        cell(tr, btn);
+        body.appendChild(tr);
+      });
+    }
+
+    function loadAdmin() {
+      google.script.run
+        .withSuccessHandler(renderAdmin)
+        .withFailureHandler(function (err) { const b = f('trAdminBody'); b.replaceChildren(); emptyRow(b, 'Ошибка: ' + errText(err), 'tr-warn'); })
+        .training_admin_listLessons();
+    }
+
+    function inModule(course, moduleName) {
+      return adminData.lessons.filter(function (l) { return l.course === course && l.module === moduleName; });
+    }
+    function nextOrderIn(course, moduleName) {
+      const list = inModule(course, moduleName);
+      return list.length ? Math.max.apply(null, list.map(function (l) { return l.order; })) + 1 : 1;
+    }
+    function moduleOrderOf(course, moduleName) {
+      const list = inModule(course, moduleName);
+      if (list.length) return list[0].moduleOrder;
+      const sameCourse = adminData.lessons.filter(function (l) { return l.course === course; });
+      return sameCourse.length ? Math.max.apply(null, sameCourse.map(function (l) { return l.moduleOrder; })) + 1 : 1;
+    }
+
+    function openForm(l) {
+      editingId = l ? l.id : '';
+      const last = adminData.lessons.length ? adminData.lessons[adminData.lessons.length - 1] : null;
+      const course = l ? l.course : (last ? last.course : '');
+      const mod = l ? l.module : (last ? last.module : '');
+      f('trfCourse').value = course;
+      f('trfModule').value = mod;
+      f('trfModuleOrder').value = l ? l.moduleOrder : moduleOrderOf(course, mod);
+      f('trfTitle').value = l ? l.title : '';
+      f('trfType').value = l ? l.type : 'external';
+      f('trfOrder').value = l ? l.order : nextOrderIn(course, mod);
+      f('trfUrl').value = l ? l.url : '';
+      f('trfDuration').value = l && l.durationMin ? l.durationMin : '';
+      f('trfStatus').value = l ? l.status : 'draft';
+      f('trfCheck').value = l ? l.check : 'confirm';
+      f('trfRequired').checked = l ? l.required : true;
+      f('trfDesc').value = l ? l.description : '';
+      f('trfError').textContent = '';
+      f('trfSaveBtn').textContent = l ? 'Сохранить изменения' : 'Добавить урок';
+      f('trLessonForm').classList.add('open');
+      f('trfTitle').focus();
+    }
+    function closeForm() { f('trLessonForm').classList.remove('open'); editingId = ''; }
+
+    function onCourseOrModuleChange() {
+      if (editingId) return;
+      const course = f('trfCourse').value.trim();
+      const mod = f('trfModule').value.trim();
+      f('trfModuleOrder').value = moduleOrderOf(course, mod);
+      f('trfOrder').value = nextOrderIn(course, mod);
+    }
+    f('trfCourse').addEventListener('change', onCourseOrModuleChange);
+    f('trfModule').addEventListener('change', onCourseOrModuleChange);
+
+    f('trfSaveBtn').addEventListener('click', function () {
+      const btn = f('trfSaveBtn');
+      const lesson = {
+        id: editingId,
+        course: f('trfCourse').value,
+        module: f('trfModule').value,
+        moduleOrder: f('trfModuleOrder').value,
+        order: f('trfOrder').value,
+        title: f('trfTitle').value,
+        type: f('trfType').value,
+        url: f('trfUrl').value,
+        durationMin: f('trfDuration').value,
+        status: f('trfStatus').value,
+        check: f('trfCheck').value,
+        required: f('trfRequired').checked,
+        description: f('trfDesc').value
+      };
+      btn.disabled = true;
+      f('trfError').textContent = '';
+      google.script.run
+        .withSuccessHandler(function () { btn.disabled = false; closeForm(); loadAll(); })
+        .withFailureHandler(function (err) { btn.disabled = false; f('trfError').textContent = errText(err); })
+        .training_admin_saveLesson(lesson);
+    });
+    f('trfCancelBtn').addEventListener('click', closeForm);
+    f('trAddLessonBtn').addEventListener('click', function () { openForm(null); });
+
+    function loadAll() { load(); loadAccess(); loadAdmin(); }
+    f('trRefreshBtn').addEventListener('click', loadAll);
+    window.training_loadDashboard = loadAll;
+  })();
+</script>
