@@ -13,7 +13,7 @@
 ## Инструкции для менеджера и операторов
 
 - Текст правится в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md`, `docs/operator-guide.md`, скриншоты в `docs/img/`.
-- Страницы собираются командой `node tools/build-docs.mjs`: `cloudflare/help.html` (ссылка «❓ Help» в mini app) и `apps-script/ManagerGuide.html` (вкладка «❓ Помощь» в портале, за паролем). Собранные файлы руками не правим.
+- Страницы собираются командой `node tools/build-docs.mjs`: `cloudflare/help.html` (инструкция оператора, открывается из раздела «ℹ️ Info» в mini app) и `apps-script/ManagerGuide.html` (вкладка «❓ Помощь» в портале, за паролем). Собранные файлы руками не правим.
 - Каждый выпуск, который меняет то, что видят люди, обновляет инструкцию, пересобирает страницы и упоминает это в CHANGELOG.
 - Раздел «ℹ️ Info» в mini app (`cloudflare/info.html`): инструкция + документы из папки Google Drive «Operators Info» (`apps-script/Info.gs`, папка в `INFO_DEFAULT_FOLDER_ID` или Script Property `INFO_FOLDER_ID`). Менеджер просто кладёт файлы в папку; порядок — номер в начале имени, подпапка = группа; доступ к файлам «все, у кого есть ссылка».
 - Cloudflare: `info.html`, `help.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
