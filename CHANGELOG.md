@@ -5,7 +5,14 @@
 
 ---
 
-### 2026-12-21 · инструкции · инструкции менеджера и оператора · Claude · версия: не выпущено
+### 2026-12-21 · портал + mini app · ВЫПУСК в рабочее @209 · версия 215 · Claude (с «да» Андрея, 13:06)
+- Версия **215** «Guides tab + mini app Info section»: вкладка «❓ Инструкция» в портале, раздел «ℹ️ Info» в mini app (инструкция + документы из папки Drive). На неё переключены рабочее **@209** и тестовое **@211** (обе были на 214). Новых развёртываний нет.
+- Cloudflare `operator-portal-app`: загружены `index.html`, `training.html`, `info.html`, `help.html` (wrangler version `d966d35e-ee5d-4a45-963c-62bfb376dfd4`). Cloudflare отдаёт страницы без `.html` (307 с `/info.html` на `/info`), ссылки работают.
+- Проверено: страницы отвечают 200, `info_list` на рабочем `/exec` отвечает (без Telegram — отказ, как и должно). Список документов в Telegram проверяет Андрей.
+- Бэкап кода до изменений: `operators_portal/backups/apps-script-20261221-130433`.
+- Откат: @209 и @211 обратно на версию 214 и `wrangler rollback` к прошлой версии воркера.
+
+### 2026-12-21 · инструкции · инструкции менеджера и оператора · Claude · версия: 215
 - Текст инструкций ведётся в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md` и `docs/operator-guide.md`, скриншоты в `docs/img/`.
 - Сборка страниц: `node tools/build-docs.mjs`. Из `operator-guide.md` получается `cloudflare/help.html` (картинки копируются в `cloudflare/help-img/`), из `manager-guide.md` — `apps-script/ManagerGuide.html` (картинки встраиваются прямо в файл и наружу не публикуются).
 - Портал: новая вкладка **«❓ Инструкция»** с оглавлением. Mini app: ссылка **«❓ Help»** рядом с «📚 Training», ведёт на `help.html` с кнопкой «← Back».
