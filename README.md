@@ -15,7 +15,8 @@
 - Текст правится в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md`, `docs/operator-guide.md`, скриншоты в `docs/img/`.
 - Страницы собираются командой `node tools/build-docs.mjs`: `cloudflare/help.html` (ссылка «❓ Help» в mini app) и `apps-script/ManagerGuide.html` (вкладка «❓ Инструкция» в портале, за паролем). Собранные файлы руками не правим.
 - Каждый выпуск, который меняет то, что видят люди, обновляет инструкцию, пересобирает страницы и упоминает это в CHANGELOG.
-- Cloudflare: `help.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
+- Раздел «ℹ️ Info» в mini app (`cloudflare/info.html`): инструкция + документы из папки Google Drive «Operators Info» (`apps-script/Info.gs`, папка в `INFO_DEFAULT_FOLDER_ID` или Script Property `INFO_FOLDER_ID`). Менеджер просто кладёт файлы в папку; порядок — номер в начале имени, подпапка = группа; доступ к файлам «все, у кого есть ссылка».
+- Cloudflare: `info.html`, `help.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
 
 ## Должности / типы ставок
 
@@ -54,6 +55,8 @@
 | `apps-script/Config.gs`, `Payouts.gs`, `appsscript.json` | Apps Script | без изменений, для полноты |
 | `cloudflare/index.html` | Cloudflare, вместе с `training.html` | ваш mini app + ссылка «📚 Training» |
 | `cloudflare/training.html` | Cloudflare, вместе с `index.html` | новый |
+| `cloudflare/info.html` | Cloudflare, вместе с `index.html` | новый (раздел «ℹ️ Info») |
+| `apps-script/Info.gs` | Apps Script, `Info` | новый (список документов для «ℹ️ Info») |
 | `cloudflare/help.html` | Cloudflare, вместе с `index.html` | новый (инструкция оператора, собирается из `docs/`) |
 | `apps-script/ManagerGuide.html` | Apps Script, HTML-файл `ManagerGuide` | новый (инструкция менеджера, собирается из `docs/`) |
 

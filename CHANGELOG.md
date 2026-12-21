@@ -10,7 +10,8 @@
 - Сборка страниц: `node tools/build-docs.mjs`. Из `operator-guide.md` получается `cloudflare/help.html` (картинки копируются в `cloudflare/help-img/`), из `manager-guide.md` — `apps-script/ManagerGuide.html` (картинки встраиваются прямо в файл и наружу не публикуются).
 - Портал: новая вкладка **«❓ Инструкция»** с оглавлением. Mini app: ссылка **«❓ Help»** рядом с «📚 Training», ведёт на `help.html` с кнопкой «← Back».
 - Правило: каждый выпуск, который меняет то, что видят менеджер или оператор, обновляет инструкцию и пересобирает страницы.
-- Файлы: `apps-script/ManagerGuide.html` (новый), `apps-script/Index.html`, `cloudflare/help.html` (новый), `cloudflare/index.html`.
+- Раздел **«ℹ️ Info»** в mini app (`cloudflare/info.html`, ссылка рядом с «📚 Training» вместо «❓ Help»): инструкция оператора + список документов из папки Google Drive «Operators Info». Порядок — номер в начале имени файла («01 Контакты.pdf»), подпапка = группа. Список отдаётся только оператору, которого сервер узнал по подписи Telegram (проверка как у обучения). Файлы открываются ссылкой Drive, поэтому нужен доступ «все, у кого есть ссылка». Кэш списка 10 минут, сбросить сразу — функция `info_clearCache` в редакторе. Папку можно сменить Script Property `INFO_FOLDER_ID`.
+- Файлы: `apps-script/Info.gs` (новый), `apps-script/TimeOff.gs` (маршрут `info_*` в `doPost`), `apps-script/ManagerGuide.html` (новый), `apps-script/Index.html`, `cloudflare/info.html` (новый), `cloudflare/help.html` (новый), `cloudflare/index.html`.
 
 ### 2026-12-20 · портал · ВЫПУСК в рабочее @209 · версия 214 · Claude (с «да» Андрея, 22:06)
 - Версия **214** «Positions as rate types + operator languages» из HEAD: должности как типы ставок + языки операторов. На неё переключены рабочее **@209** и тестовое **@211** (обе были на 213). Новых развёртываний нет.

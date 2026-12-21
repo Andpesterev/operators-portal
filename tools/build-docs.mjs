@@ -165,11 +165,11 @@ ${CSS}
 <body>
 <!-- Собрано из docs/operator-guide.md командой node tools/build-docs.mjs. Не править руками. -->
 <div class="guide">
-<a class="back" href="index.html">← Back</a>
+<a class="back" href="info.html">← Back</a>
 <h1>${esc(title)}</h1>
 ${tocHtml(toc)}
 ${splitMeta(html)}
-<p style="margin-top:24px"><a class="back" href="index.html">← Back</a></p>
+<p style="margin-top:24px"><a class="back" href="info.html">← Back</a></p>
 </div>
 <script>
   if (window.Telegram && Telegram.WebApp) { Telegram.WebApp.ready(); Telegram.WebApp.expand(); }
