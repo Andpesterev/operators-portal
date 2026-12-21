@@ -5,6 +5,12 @@
 
 ---
 
+### 2026-12-21 · портал · вкладка «❓ Помощь» + скриншоты в инструкции · Claude · версия: 216 (ждёт «да»)
+- Вкладка «❓ Инструкция» переименована в **«❓ Помощь»**: длинное название переносилось на две строки.
+- Инструкции перенесены из Claude Docs с правками Андрея: два первых скриншота менеджера (`docs/img/manager-login.png`, `docs/img/manager-tabs.png`), строка «Версия портала: 216».
+- `tools/build-docs.mjs`: строка версии распознаётся и без курсива.
+- Файлы: `apps-script/Index.html`, `apps-script/ManagerGuide.html`, `cloudflare/help.html`.
+
 ### 2026-12-21 · портал + mini app · ВЫПУСК в рабочее @209 · версия 215 · Claude (с «да» Андрея, 13:06)
 - Версия **215** «Guides tab + mini app Info section»: вкладка «❓ Инструкция» в портале, раздел «ℹ️ Info» в mini app (инструкция + документы из папки Drive). На неё переключены рабочее **@209** и тестовое **@211** (обе были на 214). Новых развёртываний нет.
 - Cloudflare `operator-portal-app`: загружены `index.html`, `training.html`, `info.html`, `help.html` (wrangler version `d966d35e-ee5d-4a45-963c-62bfb376dfd4`). Cloudflare отдаёт страницы без `.html` (307 с `/info.html` на `/info`), ссылки работают.

@@ -128,7 +128,7 @@ function tocHtml(toc, prefix) {
 
 function splitMeta(html) {
   // первая строка-абзац с версией -> мелкий шрифт
-  return html.replace(/^<p><i>(Версия[^<]*)<\/i><\/p>/, '<p class="meta">$1</p>');
+  return html.replace(/^<p>(?:<i>)?(Версия[^<]*?)(?:<\/i>)?<\/p>/, '<p class="meta">$1</p>');
 }
 
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };

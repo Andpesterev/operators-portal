@@ -2,7 +2,7 @@
 
 **Главный текст — в Claude Docs** (решение Андрея, 2026-12-21). Андрей правит текст и вставляет скриншоты там; Claude при выпуске переносит изменения сюда и пересобирает страницы.
 
-- Инструкция менеджера: https://claude.ai/artifact/ErYoq71ryLYLx2TV54kyvL → `manager-guide.md` → вкладка «❓ Инструкция» портала.
+- Инструкция менеджера: https://claude.ai/artifact/ErYoq71ryLYLx2TV54kyvL → `manager-guide.md` → вкладка «❓ Помощь» портала.
 - Инструкция оператора: https://claude.ai/artifact/SeqSCqTemo7CnGHJsXspPm → `operator-guide.md` → страница `help.html` рядом с mini app.
 - `img/` — скриншоты, выгруженные из документов.
 
