@@ -120,6 +120,10 @@
         <option value="ALL">All (Все)</option>
         <option value="INDIVIDUALS">Individuals (Без компании Invoice From)</option>
       </select>
+      <label>Должность (на конец месяца)</label>
+      <select id="posFilterLogs" class="pos-filter-select" onchange="onPosFilterChanged_()">
+        <option value="ALL">Все должности</option>
+      </select>
       <div class="lang-filter">
         <span>Языки:</span>
         <button type="button" class="lang-filter-btn lang-RU" data-lang="RU" onclick="toggleLangFilter('RU')">RU</button>
@@ -161,6 +165,10 @@
           <option value="NotActive">NotActive (Уволенные / Неактивные)</option>
           <option value="All">All (Все)</option>
         </select>
+        <label for="posFilterTeam" style="margin: 0 0 0 8px; font-size: 12px;">Должность:</label>
+        <select id="posFilterTeam" class="pos-filter-select" onchange="onPosFilterChanged_()" style="width: auto; padding: 6px 10px; margin: 0; font-size: 12px;">
+          <option value="ALL">Все</option>
+        </select>
       </div>
       <div class="lang-filter" style="margin: -5px 0 15px 0;">
         <span>Языки:</span>
@@ -184,6 +192,16 @@
       </h2>
       <div id="companiesList">
         <div style="font-size:12px; color:#777;">Загрузка компаний...</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>
+        Должности / типы ставок
+        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openRateTypeModal()">+ Добавить</button>
+      </h2>
+      <div style="font-size:11px; color:#777; margin-bottom:8px;">Перевод на другую должность — новая ставка с этим типом и датой начала. Вид определяет логику: «Рабочий» — обычная оплата, «Тренинг» — метка «Тр» в календаре, «Увольнение» — оператор становится неактивным.</div>
+      <div id="rateTypesList">
+        <div style="font-size:12px; color:#777;">Загрузка...</div>
       </div>
     </div>
   </div>
@@ -383,6 +401,7 @@ IBAN / SWIFT
         <option value="Рабочий контракт">Рабочий контракт</option>
         <option value="Terminated">Terminated (Увольнение)</option>
       </select>
+      <div style="font-size:11px; color:#777; margin-top:-4px;">Список типов — на вкладке «Компании», блок «Должности / типы ставок».</div>
       <label>Сумма ($)</label>
       <input type="number" id="rateAmount" placeholder="1000">
       <label>Дата начала</label>
@@ -427,6 +446,27 @@ IBAN / SWIFT
     </div>
   </div>
 
+  <div class="modal" id="rateTypeModal">
+    <div class="modal-content" style="max-width: 360px;">
+      <button class="close-x" onclick="closeRateTypeModal()">×</button>
+      <h2 id="rateTypeModalTitle" style="padding-right: 25px;">Тип ставки</h2>
+      <input type="hidden" id="rtOldName">
+      <input type="hidden" id="rtUsage">
+      <label>Название (должность)</label>
+      <input type="text" id="rtName" placeholder="Например: Coordinator">
+      <label>Вид</label>
+      <select id="rtKind">
+        <option value="working">Рабочий (должность)</option>
+        <option value="training">Тренинг</option>
+        <option value="terminated">Увольнение</option>
+      </select>
+      <label style="display:flex; align-items:center; gap:6px; font-weight:normal; cursor:pointer;"><input type="checkbox" id="rtActive" style="width:auto; margin:0;"> Показывать в списке при добавлении ставки</label>
+      <div id="rtHint" style="font-size:11px; color:#777; margin-top:6px;"></div>
+      <button class="secondary" onclick="submitRateType()" style="margin-top: 12px;">Сохранить</button>
+      <button style="background: #ccc; margin-top: 8px;" onclick="closeRateTypeModal()">Отмена</button>
+    </div>
+  </div>
+
   <script>
     const INITIAL_TICKET_ID = '<?= typeof initialTicketId !== "undefined" ? initialTicketId : "" ?>'.trim();
 
@@ -452,6 +492,7 @@ IBAN / SWIFT
     let deepLinkTicketHandled = false;
 
     window.onload = function() {
+      loadRateTypes_();
       loadCompaniesDataAndInit();
       loadManagerTicketsDashboard();
       if (INITIAL_TICKET_ID && !deepLinkTicketHandled) {
@@ -484,7 +525,7 @@ IBAN / SWIFT
     function switchTab(index) {
       document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === index));
       document.querySelectorAll('.view').forEach((v, i) => v.classList.toggle('active', i === index));
-      if (index === 2) { loadCompaniesView(); }
+      if (index === 2) { loadCompaniesView(); loadRateTypes_(); }
       if (index === 3) {
         populateComposeInvoiceFromCombo();
         renderNewsRecipientsCheckboxes();
@@ -494,7 +535,7 @@ IBAN / SWIFT
       }
     }
 
-    /* ================= Active Operator Rule (Rates present & no Terminated) ================= */
+    /* ================= Active Operator Rule (Rates present & no rate of kind "terminated") ================= */
 
     function isOperatorActive(op) {
       if (!op) return false;
@@ -507,10 +548,7 @@ IBAN / SWIFT
       const rates = Array.isArray(op.ratesHistory) ? op.ratesHistory : [];
       if (rates.length === 0) return false;
 
-      const hasTerminated = rates.some(r => {
-        const t = String((r && (r.rateType || r.type)) || '').trim().toLowerCase();
-        return t === 'terminated';
-      });
+      const hasTerminated = rates.some(r => rateKindOf_(r) === 'terminated');
 
       return !hasTerminated;
     }
@@ -1221,6 +1259,7 @@ IBAN / SWIFT
 
       let filteredOps = currentOperators.filter(op => {
         if (!matchesLangFilter_(op)) return false;
+        if (!matchesPosFilter_(op, 'logs')) return false;
         let invFrom = String(op.invoiceFrom || 'individuals').trim().toLowerCase();
         if (filterVal === 'INDIVIDUALS') {
           return invFrom === '' || invFrom === '-' || invFrom === 'individuals' || invFrom.includes('individual');
@@ -1479,9 +1518,9 @@ IBAN / SWIFT
               if (op.rateBreakdown && op.rateBreakdown.length > 0) {
                 ratesHtml = '<div style="margin: 4px 0; padding: 6px 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
                 op.rateBreakdown.forEach(rb => {
-                  let rbTypeLower = String(rb.rateType || '').toLowerCase();
-                  let rbColor = rbTypeLower.includes('тренинг') ? 'color: #e65100;' : 
-                    (rbTypeLower.includes('terminated') ? 'color: #c62828;' : 'color: #2e7d32;');
+                  let rbKind = rateKindOf_(rb);
+                  let rbColor = rbKind === 'training' ? 'color: #e65100;' :
+                    (rbKind === 'terminated' ? 'color: #c62828;' : 'color: #2e7d32;');
                   ratesHtml += '<div style="font-size: 11px; ' + rbColor + '">• Ставка: <b>' + rb.rateAmount + '$/мес</b> (' + rb.rateType + ') — ' + rb.hours + 'ч = <b>' + rb.payout + '$</b></div>';
                 });
                 ratesHtml += '</div>';
@@ -1506,7 +1545,7 @@ IBAN / SWIFT
 
               let invoiceActionHtml = renderOperatorInvoiceAction(op);
 
-              html += '<div class="op-log-row" id="op-row-' + safeId + '" data-langs="' + getOpLangs_(op).join(',') + '"' + (matchesLangFilter_(op) ? '' : ' style="display:none;"') + '>' +
+              html += '<div class="op-log-row" id="op-row-' + safeId + '" data-langs="' + getOpLangs_(op).join(',') + '" data-pos="' + escapeAttr_(opPositionForLogs_(op).toLowerCase()) + '"' + ((matchesLangFilter_(op) && matchesPosFilter_(op, 'logs')) ? '' : ' style="display:none;"') + '>' +
                 '<div class="op-header-flex">' +
                 '<div class="op-name-container" style="align-items: center; gap: 8px; flex-wrap: wrap;">' +
                 '<div class="op-name" onclick="openOpModal(\'' + safeId + '\')">' + (op.name || 'Без имени') + '</div>' +
@@ -1524,7 +1563,7 @@ IBAN / SWIFT
                 '</div>' +
                 '</div>';
             });
-            html += '<div class="lang-filter-empty" style="display:none; font-size:12px; color:#777;">Нет операторов с выбранными языками.</div>';
+            html += '<div class="lang-filter-empty" style="display:none; font-size:12px; color:#777;">Нет операторов по выбранным фильтрам (языки / должность).</div>';
             container.innerHTML = html;
             applyLangFilterToLogs_();
           }
@@ -1553,6 +1592,7 @@ IBAN / SWIFT
 
       let filteredTeam = (allOperatorsGlobal || []).filter(op => {
         if (!matchesLangFilter_(op)) return false;
+        if (!matchesPosFilter_(op, 'team')) return false;
         let active = isOperatorActive(op);
         if (statusFilterVal === 'Active') return active;
         if (statusFilterVal === 'NotActive') return !active;
@@ -1653,14 +1693,213 @@ IBAN / SWIFT
       let container = document.getElementById('operatorsLogsContainer');
       if (!container) return;
       let visible = 0;
+      let posSel = getPosFilterValue_('logs');
       container.querySelectorAll('.op-log-row').forEach(row => {
         let langs = String(row.getAttribute('data-langs') || '').split(',').filter(Boolean);
         let ok = !langFilterSelected_.length || langFilterSelected_.every(c => langs.indexOf(c) > -1);
+        if (ok && posSel !== 'ALL') ok = String(row.getAttribute('data-pos') || '') === posSel.toLowerCase();
         row.style.display = ok ? '' : 'none';
         if (ok) visible++;
       });
       let empty = container.querySelector('.lang-filter-empty');
-      if (empty) empty.style.display = (visible === 0 && langFilterSelected_.length) ? '' : 'none';
+      if (empty) empty.style.display = (visible === 0 && (langFilterSelected_.length || posSel !== 'ALL')) ? '' : 'none';
+    }
+
+    // ---------- Должности / типы ставок (справочник Rate_Types) ----------
+    // Логика смотрит на «вид» типа (working / training / terminated), а не на название.
+    let rateTypesGlobal = [];
+    let rateTypesUnknown_ = [];
+    const RATE_KIND_LABELS_ = { working: 'Рабочий', training: 'Тренинг', terminated: 'Увольнение' };
+
+    function escapeAttr_(str) {
+      return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function guessRateKindClient_(name) {
+      const t = String(name || '').trim().toLowerCase();
+      if (t === 'terminated') return 'terminated';
+      if (t.indexOf('training') > -1 || t.indexOf('тренинг') > -1) return 'training';
+      return 'working';
+    }
+
+    // Вид ставки: с сервера (rateKind), иначе по справочнику, иначе угадывание по названию.
+    function rateKindOf_(r) {
+      if (!r) return 'working';
+      if (r.rateKind) return r.rateKind;
+      if (r.kind) return r.kind;
+      const name = String(r.rateType || r.type || '').trim();
+      const key = name.toLowerCase();
+      const t = rateTypesGlobal.find(x => String(x.name).toLowerCase() === key);
+      return t ? t.kind : guessRateKindClient_(name);
+    }
+
+    function rateTypesOfKind_(kind) {
+      return rateTypesGlobal.filter(t => t.kind === kind && t.active);
+    }
+
+    function loadRateTypes_(after) {
+      google.script.run
+        .withSuccessHandler(res => {
+          rateTypesGlobal = (res && Array.isArray(res.types)) ? res.types : [];
+          rateTypesUnknown_ = (res && Array.isArray(res.unknown)) ? res.unknown : [];
+          fillRateTypeSelect_();
+          populatePositionFilters_();
+          renderRateTypesList_();
+          if (typeof after === 'function') after();
+        })
+        .withFailureHandler(err => {
+          console.error('getRateTypes failed', err);
+          const box = document.getElementById('rateTypesList');
+          if (box) box.innerHTML = '<div style="font-size:12px; color:#d32f2f;">Ошибка загрузки типов ставок</div>';
+        })
+        .getRateTypes();
+    }
+
+    // Список в окне «Ставка»: только видимые типы. Пока справочник не загрузился — остаются старые три пункта.
+    function fillRateTypeSelect_() {
+      const sel = document.getElementById('rateType');
+      if (!sel || !rateTypesGlobal.length) return;
+      const prev = sel.value;
+      const visible = rateTypesGlobal.filter(t => t.active);
+      sel.innerHTML = visible.map(t =>
+        '<option value="' + escapeAttr_(t.name) + '">' + escapeAttr_(t.name) +
+        (t.kind === 'working' ? '' : ' (' + RATE_KIND_LABELS_[t.kind] + ')') + '</option>'
+      ).join('');
+      if (visible.some(t => t.name === prev)) sel.value = prev;
+    }
+
+    // Тип ставки, действующий на дату (последняя ставка с датой не позже dateStr).
+    function rateTypeAt_(op, dateStr) {
+      const rates = (op && Array.isArray(op.ratesHistory)) ? op.ratesHistory : [];
+      let cur = null;
+      rates.forEach(r => {
+        const d = String(r.startDate || '').slice(0, 10);
+        if (d && d <= dateStr && (!cur || d >= String(cur.startDate).slice(0, 10))) cur = r;
+      });
+      return cur ? String(cur.rateType || '').trim() : '';
+    }
+
+    function monthEndStr_(month) {
+      const m = String(month || '').match(/^(\d{4})-(\d{2})$/);
+      if (!m) return new Date().toISOString().slice(0, 10);
+      const days = new Date(Number(m[1]), Number(m[2]), 0).getDate();
+      return m[1] + '-' + m[2] + '-' + String(days).padStart(2, '0');
+    }
+
+    function opPositionForLogs_(op) {
+      const monthEl = document.getElementById('reportMonth');
+      return rateTypeAt_(op, monthEndStr_(monthEl ? monthEl.value : ''));
+    }
+
+    function opPositionForTeam_(op) {
+      return rateTypeAt_(op, new Date().toISOString().slice(0, 10));
+    }
+
+    function getPosFilterValue_(where) {
+      const el = document.getElementById(where === 'team' ? 'posFilterTeam' : 'posFilterLogs');
+      return el && el.value ? el.value : 'ALL';
+    }
+
+    function matchesPosFilter_(op, where) {
+      const sel = getPosFilterValue_(where);
+      if (sel === 'ALL') return true;
+      const pos = where === 'team' ? opPositionForTeam_(op) : opPositionForLogs_(op);
+      return pos.toLowerCase() === sel.toLowerCase();
+    }
+
+    function populatePositionFilters_() {
+      const names = rateTypesGlobal.map(t => t.name).concat(rateTypesUnknown_.map(t => t.name));
+      document.querySelectorAll('.pos-filter-select').forEach(sel => {
+        const prev = sel.value || 'ALL';
+        const allLabel = sel.id === 'posFilterTeam' ? 'Все' : 'Все должности';
+        sel.innerHTML = '<option value="ALL">' + allLabel + '</option>' +
+          names.map(n => '<option value="' + escapeAttr_(n) + '">' + escapeAttr_(n) + '</option>').join('');
+        sel.value = names.indexOf(prev) > -1 ? prev : 'ALL';
+      });
+    }
+
+    function onPosFilterChanged_() {
+      applyLangFilterToLogs_();
+      recalcStatsAndUI();
+      renderTeamTab();
+    }
+
+    function renderRateTypesList_() {
+      const box = document.getElementById('rateTypesList');
+      if (!box) return;
+      if (!rateTypesGlobal.length && !rateTypesUnknown_.length) {
+        box.innerHTML = '<div style="font-size:12px; color:#777;">Типов пока нет</div>';
+        return;
+      }
+      let html = '';
+      rateTypesGlobal.forEach((t, i) => {
+        const color = t.kind === 'training' ? '#e65100' : (t.kind === 'terminated' ? '#c62828' : '#2e7d32');
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border:1px solid #e1e4e8; border-radius:6px; margin-bottom:4px; background:' + (t.active ? '#fff' : '#f5f5f5') + ';">' +
+          '<div style="font-size:13px;"><b>' + escapeAttr_(t.name) + '</b> ' +
+          '<span style="font-size:11px; color:' + color + ';">' + RATE_KIND_LABELS_[t.kind] + '</span>' +
+          (t.active ? '' : ' <span style="font-size:11px; color:#999;">(скрыт)</span>') +
+          '<div style="font-size:11px; color:#777;">Записей в ставках: ' + t.usage + '</div></div>' +
+          '<button type="button" style="width:auto; margin:0; padding:4px 10px; font-size:12px;" onclick="openRateTypeModal(' + i + ')">✎</button>' +
+          '</div>';
+      });
+      rateTypesUnknown_.forEach((t, i) => {
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border:1px dashed #f0ad4e; border-radius:6px; margin-bottom:4px; background:#fffaf0;">' +
+          '<div style="font-size:13px;"><b>' + escapeAttr_(t.name) + '</b> <span style="font-size:11px; color:#a66;">нет в справочнике</span>' +
+          '<div style="font-size:11px; color:#777;">Записей в ставках: ' + t.usage + '</div></div>' +
+          '<button type="button" style="width:auto; margin:0; padding:4px 10px; font-size:12px;" onclick="openRateTypeModal(null, ' + i + ')">Добавить</button>' +
+          '</div>';
+      });
+      box.innerHTML = html;
+    }
+
+    function openRateTypeModal(index, unknownIndex) {
+      let t = (index !== undefined && index !== null) ? rateTypesGlobal[index] : null;
+      let u = (unknownIndex !== undefined && unknownIndex !== null) ? rateTypesUnknown_[unknownIndex] : null;
+      document.getElementById('rateTypeModalTitle').innerText = t ? 'Изменить тип' : 'Новый тип';
+      document.getElementById('rtOldName').value = t ? t.name : (u ? u.name : '');
+      document.getElementById('rtUsage').value = t ? t.usage : (u ? u.usage : 0);
+      document.getElementById('rtName').value = t ? t.name : (u ? u.name : '');
+      document.getElementById('rtKind').value = t ? t.kind : (u ? u.kind : 'working');
+      document.getElementById('rtActive').checked = t ? !!t.active : true;
+      document.getElementById('rtHint').innerText = (t || u)
+        ? 'Если изменить название, оно заменится во всех ' + (t ? t.usage : u.usage) + ' записях ставок.'
+        : 'Новая должность появится в списке при добавлении ставки.';
+      document.getElementById('rateTypeModal').style.display = 'flex';
+    }
+
+    function closeRateTypeModal() { document.getElementById('rateTypeModal').style.display = 'none'; }
+
+    function submitRateType() {
+      const oldName = document.getElementById('rtOldName').value.trim();
+      const usage = Number(document.getElementById('rtUsage').value || 0);
+      const payload = {
+        oldName: oldName,
+        name: document.getElementById('rtName').value.trim(),
+        kind: document.getElementById('rtKind').value,
+        active: document.getElementById('rtActive').checked
+      };
+      if (!payload.name) { alert('Укажите название.'); return; }
+      const old = rateTypesGlobal.find(t => t.name === oldName);
+      if (oldName && oldName !== payload.name && usage > 0) {
+        if (!confirm('Переименовать «' + oldName + '» в «' + payload.name + '»? Изменится записей в Operator_Rates: ' + usage + '.')) return;
+      }
+      if (old && old.kind !== payload.kind && usage > 0) {
+        if (!confirm('Сменить вид у «' + oldName + '» (' + usage + ' записей)? От вида зависит, кто считается активным и где метка «Тр».')) return;
+      }
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.success) { alert('Ошибка: ' + ((res && res.error) || 'не удалось сохранить')); return; }
+          closeRateTypeModal();
+          if (res.renamedRows) alert('Готово. Переименовано записей: ' + res.renamedRows + '.');
+          loadRateTypes_(() => { if (res.renamedRows) loadOperatorsLogs(); });
+        })
+        .withFailureHandler(err => alert('Ошибка: ' + (err && err.message ? err.message : err)))
+        .saveRateType(payload);
     }
 
     function renderOperatorInvoiceAction(op) {
@@ -1782,7 +2021,7 @@ IBAN / SWIFT
         
         let cellData = tempOperatorLogs[dateStr];
         
-        let rateType = 'Рабочий контракт';
+        let activeRateForDay = null;
         if (opRates.length > 0) {
           let sortedRates = [...opRates].sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
           let activeRate = sortedRates[0];
@@ -1793,9 +2032,9 @@ IBAN / SWIFT
               break;
             }
           }
-          rateType = activeRate.rateType || 'Рабочий контракт';
+          activeRateForDay = activeRate;
         }
-        let isTraining = String(rateType).toLowerCase().includes('тренинг');
+        let isTraining = activeRateForDay ? rateKindOf_(activeRateForDay) === 'training' : false;
 
         let cell = document.createElement('div');
         cell.className = 'cal-cell ' + (cellData.hours === 8 ? 'hours-8' : cellData.hours === 0 ? 'hours-0' : 'hours-other');
@@ -1917,9 +2156,9 @@ IBAN / SWIFT
         if (updatedOp.rateBreakdown && updatedOp.rateBreakdown.length > 0) {
           ratesHtml = '<div style="margin: 4px 0; padding: 6px 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
           updatedOp.rateBreakdown.forEach(rb => {
-            let rbTypeLower = String(rb.rateType || '').toLowerCase();
-            let rbColor = rbTypeLower.includes('тренинг') ? 'color: #e65100;' : 
-              (rbTypeLower.includes('terminated') ? 'color: #c62828;' : 'color: #2e7d32;');
+            let rbKind = rateKindOf_(rb);
+            let rbColor = rbKind === 'training' ? 'color: #e65100;' :
+              (rbKind === 'terminated' ? 'color: #c62828;' : 'color: #2e7d32;');
             ratesHtml += '<div style="font-size: 11px; ' + rbColor + '">• Ставка: <b>' + rb.rateAmount + '$/мес</b> (' + rb.rateType + ') — ' + rb.hours + 'ч = <b>' + rb.payout + '$</b></div>';
           });
           ratesHtml += '</div>';
@@ -2063,11 +2302,14 @@ IBAN / SWIFT
       
       const rateTypeSelect = document.getElementById('rateType');
       if (rateTypeSelect) {
-        if (ratesText.includes('Тренинг')) {
-          rateTypeSelect.value = 'Рабочий контракт';
-        } else {
-          rateTypeSelect.value = 'Тренинг';
-        }
+        fillRateTypeSelect_();
+        // Как раньше: если тренинг уже был — предлагаем рабочую должность, иначе тренинг.
+        const op = operatorsMap[opId];
+        const hist = (op && Array.isArray(op.ratesHistory)) ? op.ratesHistory : [];
+        const hadTraining = hist.some(r => rateKindOf_(r) === 'training') ||
+          rateTypesOfKind_('training').some(t => ratesText.includes(t.name));
+        const pick = hadTraining ? rateTypesOfKind_('working')[0] : rateTypesOfKind_('training')[0];
+        if (pick) rateTypeSelect.value = pick.name;
       }
 
       document.getElementById('rateModal').style.display = 'flex';
