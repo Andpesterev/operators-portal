@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-21 · инструкции · инструкции менеджера и оператора · Claude · версия: не выпущено
+- Исходник инструкций в репозитории: `docs/manager-guide.md` (портал) и `docs/operator-guide.md` (mini app), скриншоты в `docs/img/`. Как добавить скриншот — `docs/README.md`.
+- Сборка страниц: `node tools/build-docs.mjs`. Из `operator-guide.md` получается `cloudflare/help.html` (картинки копируются в `cloudflare/help-img/`), из `manager-guide.md` — `apps-script/ManagerGuide.html` (картинки встраиваются прямо в файл и наружу не публикуются).
+- Портал: новая вкладка **«❓ Инструкция»** с оглавлением. Mini app: ссылка **«❓ Help»** рядом с «📚 Training», ведёт на `help.html` с кнопкой «← Back».
+- Правило: каждый выпуск, который меняет то, что видят менеджер или оператор, обновляет инструкцию и пересобирает страницы.
+- Файлы: `apps-script/ManagerGuide.html` (новый), `apps-script/Index.html`, `cloudflare/help.html` (новый), `cloudflare/index.html`.
+
 ### 2026-12-20 · портал · ВЫПУСК в рабочее @209 · версия 214 · Claude (с «да» Андрея, 22:06)
 - Версия **214** «Positions as rate types + operator languages» из HEAD: должности как типы ставок + языки операторов. На неё переключены рабочее **@209** и тестовое **@211** (обе были на 213). Новых развёртываний нет.
 - Бэкап кода до изменений: `operators_portal/backups/apps-script-20261220-205202`.
