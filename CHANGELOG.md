@@ -6,7 +6,7 @@
 ---
 
 ### 2026-12-21 · инструкции · инструкции менеджера и оператора · Claude · версия: не выпущено
-- Исходник инструкций в репозитории: `docs/manager-guide.md` (портал) и `docs/operator-guide.md` (mini app), скриншоты в `docs/img/`. Как добавить скриншот — `docs/README.md`.
+- Текст инструкций ведётся в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md` и `docs/operator-guide.md`, скриншоты в `docs/img/`.
 - Сборка страниц: `node tools/build-docs.mjs`. Из `operator-guide.md` получается `cloudflare/help.html` (картинки копируются в `cloudflare/help-img/`), из `manager-guide.md` — `apps-script/ManagerGuide.html` (картинки встраиваются прямо в файл и наружу не публикуются).
 - Портал: новая вкладка **«❓ Инструкция»** с оглавлением. Mini app: ссылка **«❓ Help»** рядом с «📚 Training», ведёт на `help.html` с кнопкой «← Back».
 - Правило: каждый выпуск, который меняет то, что видят менеджер или оператор, обновляет инструкцию и пересобирает страницы.

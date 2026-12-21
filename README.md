@@ -12,7 +12,7 @@
 
 ## Инструкции для менеджера и операторов
 
-- Исходник: `docs/manager-guide.md` и `docs/operator-guide.md`, скриншоты в `docs/img/` (как добавить — `docs/README.md`).
+- Текст правится в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md`, `docs/operator-guide.md`, скриншоты в `docs/img/`.
 - Страницы собираются командой `node tools/build-docs.mjs`: `cloudflare/help.html` (ссылка «❓ Help» в mini app) и `apps-script/ManagerGuide.html` (вкладка «❓ Инструкция» в портале, за паролем). Собранные файлы руками не правим.
 - Каждый выпуск, который меняет то, что видят люди, обновляет инструкцию, пересобирает страницы и упоминает это в CHANGELOG.
 - Cloudflare: `help.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
