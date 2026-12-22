@@ -1,4 +1,5 @@
 function getAppData(month) {
+  portal_guard_();
   try {
     const targetMonth = normalizeMonth(month || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM"));
     let operators = getOperators() || [];
@@ -218,6 +219,7 @@ function getAppData(month) {
 }
 
 function getOperatorMonthLogs(operatorId, month) {
+  portal_guard_();
   try {
     const targetMonth = normalizeMonth(month);
     const ss = getSS();
@@ -257,6 +259,7 @@ function getOperatorMonthLogs(operatorId, month) {
 }
 
 function saveMonthLogs(operatorId, month, logsMap) {
+  portal_guard_();
   try {
     const targetMonth = normalizeMonth(month);
     const ss = getSS();
@@ -307,6 +310,7 @@ function saveMonthLogs(operatorId, month, logsMap) {
 }
 
 function getOperatorFiles(operatorId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Files');
@@ -335,6 +339,7 @@ function getOperatorFiles(operatorId) {
 }
 
 function uploadOperatorDocument(payload) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Files');
@@ -391,6 +396,7 @@ function uploadOperatorDocument(payload) {
 }
 
 function deleteDocument(fileId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Files');

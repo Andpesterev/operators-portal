@@ -1,4 +1,5 @@
 function getCompanies() {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Companies');
@@ -37,6 +38,7 @@ function getCompanies() {
 }
 
 function addCompany(compData) {
+  portal_guard_();
   const ss = getSS();
   let sheet = ss.getSheetByName('Companies');
   if (!sheet) {
@@ -74,6 +76,7 @@ function addCompany(compData) {
 }
 
 function getOperatorRates(operatorId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Rates');
@@ -130,6 +133,7 @@ function getOperatorRates(operatorId) {
 }
 
 function saveOperatorRate(rateData) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Rates');
@@ -176,6 +180,7 @@ function saveOperatorRate(rateData) {
 }
 
 function deleteOperatorRate(rateId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Rates');
@@ -214,6 +219,7 @@ function getRateForDate(operatorRates, dateStr) {
 }
 
 function getOperators() {
+  portal_guard_();
   const ss = getSS();
   let sheet = ss.getSheetByName('Operators');
   if (!sheet) throw new Error("Лист Operators не найден!");
@@ -290,6 +296,7 @@ function getOperators() {
 }
 
 function saveOperator(opData) {
+  portal_guard_();
   let ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName("Operators");
   if (!sheet) {

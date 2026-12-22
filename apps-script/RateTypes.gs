@@ -147,6 +147,7 @@ function countRateTypeUsage_() {
  * плюс типы, которые встречаются в данных, но отсутствуют в справочнике.
  */
 function getRateTypes() {
+  portal_guard_();
   ensureRateTypesSheet_();
   rateTypesCache_ = null;
   const list = readRateTypes_();
@@ -168,6 +169,7 @@ function getRateTypes() {
  * При переименовании все строки Operator_Rates со старым названием получают новое.
  */
 function saveRateType(payload) {
+  portal_guard_();
   try {
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -241,6 +243,7 @@ function renameRateTypeInRates_(fromName, toName) {
 
 /** Удаляет тип из справочника, только если он нигде не используется. */
 function deleteRateType(name) {
+  portal_guard_();
   try {
     const t = findRateType_(name);
     if (!t) return { success: false, error: 'Тип не найден.' };
@@ -256,9 +259,9 @@ function deleteRateType(name) {
 
 /** Запустить из редактора: показывает в журнале, сколько записей у каждого типа. */
 function rateTypes_report() {
+  portal_setSystemActor_();
   const r = getRateTypes();
   r.types.forEach(t => Logger.log(t.name + ' [' + t.kind + (t.active ? '' : ', скрыт') + ']: ' + t.usage));
   r.unknown.forEach(t => Logger.log('НЕТ В СПРАВОЧНИКЕ: ' + t.name + ': ' + t.usage));
   Logger.log('Пустой RateType: ' + r.emptyTypeRows);
-  return r;
 }

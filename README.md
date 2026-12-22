@@ -16,7 +16,7 @@
 - Страницы собираются командой `node tools/build-docs.mjs`: `cloudflare/help.html` (инструкция оператора, открывается из раздела «ℹ️ Info» в mini app) и `apps-script/ManagerGuide.html` (вкладка «❓ Помощь» в портале, за паролем). Собранные файлы руками не правим.
 - Каждый выпуск, который меняет то, что видят люди, обновляет инструкцию, пересобирает страницы и упоминает это в CHANGELOG.
 - Раздел «ℹ️ Info» в mini app (`cloudflare/info.html`): инструкция + документы из папки Google Drive «Operators Info» (`apps-script/Info.gs`, папка в `INFO_DEFAULT_FOLDER_ID` или Script Property `INFO_FOLDER_ID`). Менеджер просто кладёт файлы в папку; порядок — номер в начале имени, подпапка = группа; доступ к файлам «все, у кого есть ссылка».
-- Cloudflare: `info.html`, `help.html`, `history.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
+- Cloudflare: `info.html`, `help.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
 
 ## Должности / типы ставок
 
@@ -27,12 +27,20 @@
 - Фильтр «Должность»: на «Учете» — тип на конец выбранного месяца, на «Команде» — тип на сегодня.
 - `roleType` в Operators (manager / operator) — это доступ, а не должность.
 
+## Личные входы в портал
+
+- Вход по логину и паролю, сессия 12 часов. Главный вход: `admin` + `ADMIN_PASSWORD` (или ссылка `?pass=`). Только он выдаёт входы: вкладка «Компании», блок «🔑 Доступ в портал».
+- Лист **`Portal_Users`** создаётся сам. Пароля в нём нет, только отпечаток. `Access`: `ALL` или разделы через запятую (`accounting, team, companies, tickets, training`). Смена доступа, пароля или отключение действуют сразу.
+- Кто видит что: «Учет» и «Команда» включают ставки, адреса и банковские реквизиты операторов (они нужны для инвойсов и карточки). Реквизиты компаний видны только с «Компаниями». В остальных разделах операторы приходят без сумм и личных данных.
+- Код: `PortalAuth.gs` (сервер), `PortalLogin.html` (окно входа и блок доступа). Браузер вызывает сервер только через `portalRun()` → `portal_call`.
+- **Новая функция для портала:** первая строка `portal_guard_();`, затем добавить её в нужный раздел `portal_actions_()`. Функцию без `_` в конце и без `portal_guard_()` может вызвать любой, кто открыл страницу входа.
+- Script Property `PORTAL_SESSION_SECRET` создаётся сама. Если её удалить, все личные пароли придётся выдать заново.
+
 ## История изменений (Change_Log)
 
-- Лист **`Change_Log`** создаётся сам при первой записи: `LogID | CreatedAt | OperatorID | OperatorName | Category | Field | Date | OldValue | NewValue | ChangedBy | Comment | Visible`. Строки только добавляются. Код: `ChangeLog.gs`.
-- Записывается при сохранении в портале, mini app и по кнопкам бота: ставки, часы, отгулы, поля карточки оператора. Правки прямо в таблице в журнал не попадают.
-- `ChangedBy` — `Manager` или `Operator`: у портала один общий пароль, поэтому имя менеджера неизвестно.
-- Оператор видит свои записи в mini app: «🕘 History» (`cloudflare/history.html`, действие `history_list`, проверка подписи Telegram). Чтобы скрыть строку от оператора, поставьте ей `Visible` = `FALSE`. Значения банковских реквизитов в mini app не отправляются.
+- Лист **`Change_Log`** создаётся сам при первой записи, строки только добавляются. Видна в карточке оператора, блок «История изменений». Код: `ChangeLog.gs`.
+- Записываются ставки, часы, отгулы, поля карточки оператора. Правки прямо в таблице в журнал не попадают.
+- `ChangedBy` — имя вошедшего в портал (`Admin` для главного входа), `Manager` для кнопок бота, `Operator` для запросов из mini app.
 
 ## Модуль обучения
 
@@ -64,7 +72,8 @@
 | `cloudflare/training.html` | Cloudflare, вместе с `index.html` | новый |
 | `cloudflare/info.html` | Cloudflare, вместе с `index.html` | новый (раздел «ℹ️ Info») |
 | `apps-script/ChangeLog.gs` | Apps Script, `ChangeLog` | новый (история изменений оператора) |
-| `cloudflare/history.html` | Cloudflare, вместе с `index.html` | новый (раздел «🕘 History») |
+| `apps-script/PortalAuth.gs` | Apps Script, `PortalAuth` | новый (личные входы и разделы) |
+| `apps-script/PortalLogin.html` | Apps Script, HTML-файл `PortalLogin` | новый (окно входа, блок «Доступ в портал») |
 | `apps-script/Info.gs` | Apps Script, `Info` | новый (список документов для «ℹ️ Info») |
 | `cloudflare/help.html` | Cloudflare, вместе с `index.html` | новый (инструкция оператора, собирается из `docs/`) |
 | `apps-script/ManagerGuide.html` | Apps Script, HTML-файл `ManagerGuide` | новый (инструкция менеджера, собирается из `docs/`) |
@@ -106,7 +115,8 @@
 | Training_QuizResults | попытка теста или разблокировка | ResultId, TgId, Scope, ScopeId, Score, Attempt, CreatedAt, PersonName, Passed, Wrong |
 | Training_Assignments | назначение курса | OperatorId, OperatorName, Course, AssignedAt |
 | Rate_Types | тип ставки / должность | Name, Kind, Active, Order |
-| Change_Log | одно изменение | LogID, CreatedAt, OperatorID, OperatorName, Category, Field, Date, OldValue, NewValue, ChangedBy, Comment, Visible |
+| Change_Log | одно изменение | LogID, CreatedAt, OperatorID, OperatorName, Category, Field, Date, OldValue, NewValue, ChangedBy, Comment |
+| Portal_Users | вход в портал | Login, Name, OperatorID, Active, PasswordHash, Salt, CreatedAt, LastLoginAt, Access |
 
 Столбцы читаются по заголовкам, поэтому порядок не важен. Переименовывать заголовки нельзя.
 

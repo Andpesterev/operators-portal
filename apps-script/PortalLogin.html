@@ -1,0 +1,294 @@
+<!-- Личные входы: окно входа, вызов сервера через portal_call, блок «Доступ в портал» (PortalAuth.gs). -->
+<style>
+  #portalLogin { position: fixed; inset: 0; background: #f4f6f8; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+  #portalLogin form { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); width: 320px; }
+  #portalLoginErr { color: #c62828; font-size: 12px; margin-top: 8px; min-height: 16px; }
+  #portalUserBar { display: flex; justify-content: flex-end; gap: 10px; font-size: 12px; color: #666; margin-bottom: 6px; }
+  #portalUserBar a { color: #4A52F6; cursor: pointer; font-weight: 600; }
+  .pu-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+  .pu-row button { width: auto; margin: 0; padding: 4px 8px; font-size: 11px; }
+  .pu-pass { background: #e8f5e9; border-radius: 8px; padding: 10px; font-size: 13px; margin-top: 8px; user-select: all; white-space: pre-line; }
+</style>
+<div id="portalLogin">
+  <form id="portalLoginForm">
+    <h3 style="margin-top:0;">Вход в портал</h3>
+    <label>Логин</label><input type="text" id="portalLoginName" autocomplete="username" autocapitalize="none" required>
+    <label>Пароль</label><input type="password" id="portalLoginPass" autocomplete="current-password" required>
+    <button type="submit" id="portalLoginBtn">Войти</button>
+    <div id="portalLoginErr"></div>
+  </form>
+</div>
+<script>
+  let portalToken_ = '';
+  let portalUser_ = null;
+
+  function portalStore_(value) {
+    try {
+      if (value === undefined) return localStorage.getItem('portalToken') || '';
+      if (value) localStorage.setItem('portalToken', value); else localStorage.removeItem('portalToken');
+    } catch (e) { /* хранилище закрыто браузером: вход до обновления страницы */ }
+    return '';
+  }
+
+  /** Замена google.script.run: те же withSuccessHandler / withFailureHandler, но с проверкой входа. */
+  function portalRun() {
+    let onOk = null;
+    let onFail = function (err) { console.error(err); alert('Ошибка: ' + err.message); };
+    const chain = new Proxy({}, {
+      get: function (_, name) {
+        if (name === 'withSuccessHandler') return function (fn) { onOk = fn; return chain; };
+        if (name === 'withFailureHandler') return function (fn) { onFail = fn; return chain; };
+        return function () {
+          google.script.run
+            .withSuccessHandler(function (res) { if (onOk) onOk(res); })
+            .withFailureHandler(function (err) {
+              if (String(err && err.message).indexOf('AUTH_REQUIRED') > -1) portalShowLogin_('Сессия закончилась, войдите снова.');
+              else onFail(err);
+            })
+            .portal_call(portalToken_, name, Array.prototype.slice.call(arguments));
+        };
+      }
+    });
+    return chain;
+  }
+
+  function portalShowLogin_(message) {
+    portalToken_ = '';
+    portalStore_('');
+    document.getElementById('portalLoginErr').textContent = message || '';
+    document.getElementById('portalLoginBtn').disabled = false;
+    document.getElementById('portalLogin').style.display = 'flex';
+  }
+
+  const PORTAL_SECTIONS = [['accounting', 'Учет'], ['team', 'Команда'], ['companies', 'Компании'], ['tickets', 'Тикеты'], ['training', 'Обучение']];
+
+  function portalCan_(section) { return !!portalUser_ && portalUser_.sections.indexOf(section) > -1; }
+
+  function portalEnter_(token, user) {
+    const changed = !portalUser_ || portalUser_.login !== user.login || portalUser_.sections.join() !== user.sections.join();
+    portalToken_ = token;
+    portalUser_ = user;
+    portalStore_(token);
+    document.getElementById('portalLogin').style.display = 'none';
+    document.getElementById('portalUserName').textContent = user.name;
+    document.getElementById('portalUsersCard').style.display = user.admin ? 'block' : 'none';
+    if (!changed) return;
+    // Порядок вкладок совпадает с PORTAL_SECTIONS, последняя вкладка «Помощь» есть у всех.
+    const tabs = document.querySelectorAll('.tabs .tab');
+    PORTAL_SECTIONS.forEach(function (s, i) { tabs[i].style.display = portalCan_(s[0]) ? '' : 'none'; });
+    const first = PORTAL_SECTIONS.findIndex(function (s) { return portalCan_(s[0]); });
+    startPortal_();
+    portalLoadGuide_();
+    if (user.admin) portalLoadUsers_();
+    if (first > -1) tabs[first].click(); else switchTab(5);
+  }
+
+  function portalInit_(bootToken, loginError) {
+    const token = bootToken || portalStore_();
+    if (!token) { portalShowLogin_(loginError); return; }
+    document.getElementById('portalLoginErr').textContent = 'Проверяем вход…';
+    google.script.run
+      .withSuccessHandler(function (user) { if (user) portalEnter_(token, user); else portalShowLogin_('Войдите снова.'); })
+      .withFailureHandler(function (err) { portalShowLogin_(err.message); })
+      .portal_session(token);
+  }
+
+  document.getElementById('portalLoginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('portalLoginBtn');
+    const pass = document.getElementById('portalLoginPass');
+    const err = document.getElementById('portalLoginErr');
+    btn.disabled = true;
+    err.textContent = '';
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        pass.value = '';
+        if (res.ok) portalEnter_(res.token, res.user); else err.textContent = res.error;
+      })
+      .withFailureHandler(function (e2) { btn.disabled = false; err.textContent = e2.message; })
+      .portal_login(document.getElementById('portalLoginName').value, pass.value);
+  });
+
+  const PORTAL_DATA_BOXES = ['operatorsLogsContainer', 'managerInvoicesContainer', 'operatorsList', 'companiesList', 'rateTypesList', 'mgrTicketsList',
+    'mgrSentNewsList', 'mgrNewsRecipients', 'ticketDetailBody', 'puList', 'trPeopleBody', 'trLessonsBody', 'trHardBody', 'trAccessBody', 'trAdminBody'];
+
+  /** Выход: убираем со страницы данные, чтобы их не увидел следующий вошедший. */
+  function portalLogout_() {
+    portalUser_ = null;
+    currentOperators = [];
+    allOperatorsGlobal = [];
+    operatorsMap = {};
+    globalCompanies = [];
+    mgrTicketsData = [];
+    mgrNewsData = [];
+    document.querySelectorAll('.modal').forEach(function (m) { m.style.display = 'none'; });
+    PORTAL_DATA_BOXES.forEach(function (id) {
+      const box = document.getElementById(id);
+      if (box) box.replaceChildren();
+    });
+    document.getElementById('puPass').style.display = 'none';
+    document.getElementById('puPassHint').style.display = 'none';
+    portalShowLogin_('Вы вышли.');
+  }
+
+  function portalLoadGuide_() {
+    portalRun().withSuccessHandler(function (html) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const box = document.getElementById('view-guide');
+      box.replaceChildren();
+      doc.querySelectorAll('style').forEach(function (s) { box.appendChild(document.importNode(s, true)); });
+      Array.from(doc.getElementById('view-guide').children).forEach(function (n) { box.appendChild(document.importNode(n, true)); });
+      box.querySelectorAll('.toc a').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          const t = document.getElementById(a.getAttribute('data-target'));
+          if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }).withFailureHandler(function (err) { console.error(err); }).portal_getGuide();
+  }
+
+  /* ---------- Доступ в портал (только admin) ---------- */
+
+  function portalUsersError_(err) { document.getElementById('puMsg').textContent = 'Ошибка: ' + err.message; }
+
+  function portalShowPassword_(res) {
+    document.getElementById('puMsg').textContent = '';
+    const box = document.getElementById('puPass');
+    box.style.display = 'block';
+    box.textContent = 'Логин: ' + res.login + '\nПароль: ' + res.password;
+    document.getElementById('puPassHint').style.display = 'block';
+    portalLoadUsers_();
+  }
+
+  function portalAccessLabel_(sections) {
+    if (sections.length === PORTAL_SECTIONS.length) return 'полный доступ';
+    return PORTAL_SECTIONS.filter(function (s) { return sections.indexOf(s[0]) > -1; }).map(function (s) { return s[1]; }).join(', ') || 'нет разделов';
+  }
+
+  function portalLoadUsers_() {
+    if (!document.getElementById('puAccess').children.length) portalEditAccess_();
+    portalRun().withFailureHandler(portalUsersError_).withSuccessHandler(function (users) {
+      const box = document.getElementById('puList');
+      box.replaceChildren();
+      if (!users.length) box.textContent = 'Личных входов пока нет.';
+      users.forEach(function (u) {
+        const row = document.createElement('div');
+        row.className = 'pu-row';
+        const text = document.createElement('div');
+        const name = document.createElement('b');
+        name.textContent = u.name;
+        text.append(name, ' · ' + u.login + (u.active ? '' : ' · отключён') + ' · ' + portalAccessLabel_(u.sections) + (u.lastLoginAt ? ' · был(а) ' + u.lastLoginAt.slice(0, 16) : ''));
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex; gap:6px; flex:none;';
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.textContent = 'Новый пароль';
+        reset.addEventListener('click', function () {
+          if (confirm('Создать новый пароль для «' + u.login + '»? Старый перестанет работать.')) {
+            portalRun().withFailureHandler(portalUsersError_).withSuccessHandler(portalShowPassword_).portal_resetPassword(u.login);
+          }
+        });
+        const access = document.createElement('button');
+        access.type = 'button';
+        access.textContent = 'Доступ';
+        access.addEventListener('click', function () { portalEditAccess_(u.login, u.sections); });
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.textContent = u.active ? 'Отключить' : 'Включить';
+        toggle.addEventListener('click', function () {
+          portalRun().withFailureHandler(portalUsersError_).withSuccessHandler(portalLoadUsers_).portal_setUserActive(u.login, !u.active);
+        });
+        acts.append(access, reset, toggle);
+        row.append(text, acts);
+        box.appendChild(row);
+      });
+    }).portal_listUsers();
+  }
+
+  function portalFillOperators_() {
+    const sel = document.getElementById('puOperator');
+    const prev = sel.value;
+    sel.replaceChildren(new Option('-- Выберите оператора --', ''));
+    (allOperatorsGlobal || []).forEach(function (o) { sel.appendChild(new Option(o.name || o.id, o.id)); });
+    sel.value = prev;
+  }
+
+  function portalAccessBoxes_(sections) {
+    const box = document.getElementById('puAccess');
+    const add = function (value, label, checked) {
+      const l = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = value;
+      cb.checked = checked;
+      l.append(cb, ' ' + label);
+      box.appendChild(l);
+      return cb;
+    };
+    box.replaceChildren();
+    const all = add('', 'Полный доступ', sections.length === PORTAL_SECTIONS.length);
+    const boxes = PORTAL_SECTIONS.map(function (s) { return add(s[0], s[1], sections.indexOf(s[0]) > -1); });
+    all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); });
+    boxes.forEach(function (b) {
+      b.addEventListener('change', function () { all.checked = boxes.every(function (x) { return x.checked; }); });
+    });
+  }
+
+  function portalPickedSections_() {
+    return Array.from(document.querySelectorAll('#puAccess input:checked')).map(function (b) { return b.value; }).filter(Boolean);
+  }
+
+  let portalEditing_ = '';
+
+  /** login задан — меняем доступ этого входа, иначе форма нового входа. */
+  function portalEditAccess_(login, sections) {
+    portalEditing_ = login || '';
+    document.getElementById('puNew').style.display = login ? 'none' : 'block';
+    document.getElementById('puCancel').style.display = login ? '' : 'none';
+    document.getElementById('puAccessTitle').textContent = login ? 'Доступ для «' + login + '»' : 'Доступ';
+    document.getElementById('puSave').textContent = login ? 'Сохранить доступ' : 'Выдать вход';
+    document.getElementById('puMsg').textContent = '';
+    portalAccessBoxes_(sections || PORTAL_SECTIONS.map(function (s) { return s[0]; }));
+  }
+
+  function portalSaveUser_() {
+    const sections = portalPickedSections_();
+    const run = portalRun().withFailureHandler(portalUsersError_);
+    if (portalEditing_) {
+      run.withSuccessHandler(function () { portalEditAccess_(); portalLoadUsers_(); }).portal_setAccess(portalEditing_, sections);
+      return;
+    }
+    run.withSuccessHandler(function (res) {
+      document.getElementById('puLogin').value = '';
+      document.getElementById('puOperator').value = '';
+      portalEditAccess_();
+      portalShowPassword_(res);
+    }).portal_createUser(document.getElementById('puOperator').value, document.getElementById('puLogin').value, sections);
+  }
+
+  /* ---------- История изменений в карточке оператора ---------- */
+
+  function portalLoadHistory_(opId) {
+    const box = document.getElementById('operatorHistoryList');
+    if (!opId) { box.textContent = 'Сначала сохраните оператора'; return; }
+    box.textContent = 'Загрузка истории...';
+    portalRun().withFailureHandler(function (err) { box.textContent = 'Ошибка: ' + err.message; }).withSuccessHandler(function (items) {
+      if (document.getElementById('opId').value !== opId) return; // уже открыта другая карточка
+      box.replaceChildren();
+      if (!items.length) box.textContent = 'Изменений пока нет';
+      items.forEach(function (it) {
+        const row = document.createElement('div');
+        row.style.cssText = 'padding:6px 0; border-bottom:1px solid #eee; white-space:pre-wrap; overflow-wrap:anywhere;';
+        const title = document.createElement('b');
+        title.textContent = it.field + (it.dates.length ? ' (' + it.dates.join(', ') + ')' : '');
+        const meta = document.createElement('div');
+        meta.style.color = '#888';
+        meta.textContent = it.at + ' · ' + it.by + (it.comment ? ' · ' + it.comment : '');
+        row.append(title, ': ' + (it.oldValue === '' ? '' : it.oldValue + ' → ') + (it.newValue === '' ? '—' : it.newValue), meta);
+        box.appendChild(row);
+      });
+    }).getOperatorHistory(opId);
+  }
+</script>

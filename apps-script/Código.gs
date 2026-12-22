@@ -1,4 +1,5 @@
 function doGet(e) {
+  portal_setSystemActor_(); // ветка mini app; данные портала здесь не отдаются
   const params = (e && e.parameter) || {};
   const action = String(params.action || '').trim();
   const tgId = String(params.tgId || '').trim();
@@ -62,75 +63,25 @@ function doGet(e) {
     });
   }
 
-  const expectedPass = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD') || '';
+  // Страница портала сама по себе данных не содержит: их отдаёт portal_call после входа (PortalAuth.gs).
+  // Старая ссылка с ?pass= сразу входит как admin.
   const providedPass = String(params.pass || params.key || '').trim();
-
-  if (expectedPass && providedPass !== expectedPass) {
-    return HtmlService.createHtmlOutput(`
-      <!DOCTYPE html>
-      <html lang="ru">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Вход для менеджера</title>
-        <style>
-          body { font-family: Arial, sans-serif; background: #f4f6f8; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-          .box { background: #fff; padding: 24px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); width: 340px; }
-          input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-          button { width: 100%; padding: 10px; background: #4A52F6; color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
-          .err { color: #c62828; font-size: 12px; margin-top: 8px; }
-          .link-box { margin-top: 12px; padding: 10px; background: #f0f4ff; border-radius: 6px; font-size: 12px; word-break: break-all; display: none; }
-          .link-box a { color: #4A52F6; font-weight: bold; }
-        </style>
-      </head>
-      <body>
-        <div class="box">
-          <h3 style="margin-top:0;">Доступ менеджера</h3>
-          <form id="loginForm" onsubmit="return handleLogin(event)">
-            <input type="password" id="p" placeholder="Введите пароль" required />
-            <button type="submit">Войти</button>
-          </form>
-          <div class="err" id="err">${providedPass ? 'Неверный пароль' : ''}</div>
-          <div class="link-box" id="linkBox"></div>
-        </div>
-        <script>
-          function handleLogin(e) {
-            e.preventDefault();
-            const val = document.getElementById('p').value.trim();
-            if (!val) return false;
-
-            const currentHref = window.location.href || '';
-            const isUserCodePanel = currentHref.includes('googleusercontent.com') || currentHref.includes('userCodeAppPanel');
-
-            if (!isUserCodePanel && currentHref.includes('script.google.com')) {
-              const u = new URL(currentHref);
-              u.searchParams.set('pass', val);
-              window.location.href = u.toString();
-              return false;
-            }
-
-            const box = document.getElementById('linkBox');
-            box.style.display = 'block';
-            box.innerHTML = 'Из-за ограничений фрейма Apps Script откройте вашу ссылку с паролем:<br><br><code>?pass=' + encodeURIComponent(val) + '</code>';
-            return false;
-          }
-        </script>
-      </body>
-      </html>
-    `).setTitle('Доступ менеджера').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  let bootToken = '';
+  let loginError = '';
+  if (providedPass) {
+    try {
+      const user = portal_checkPassword_(PORTAL_ADMIN_LOGIN_, providedPass);
+      if (user) bootToken = portal_makeToken_(user); else loginError = 'Неверный пароль в ссылке';
+    } catch (err) {
+      loginError = err.message;
+    }
   }
 
   const template = HtmlService.createTemplateFromFile('Index');
   template.initialTicketId = ticketId;
-  try {
-    template.operators = getOperators();
-    template.companies = getCompanies();
-    template.currentMonth = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM");
-  } catch (err) {
-    template.operators = [];
-    template.companies = [];
-    template.currentMonth = new Date().toISOString().slice(0, 7);
-  }
+  template.bootToken = bootToken;
+  template.loginError = loginError;
+  template.currentMonth = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM');
   return template.evaluate()
     .setTitle('Учет Операторов и Выплат')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
@@ -222,6 +173,7 @@ function calculateOperatorMonthEarnings_(operator, targetMonth, calendarObj) {
  * Глобальный метод для получения карты инвойсов
  */
 function getIssuedInvoicesMap(month) {
+  portal_guard_();
   const lockedOperators = {};
   const lockedCompanies = {};
   try {
@@ -310,6 +262,7 @@ function getIssuedInvoicesMap(month) {
  * Если дата выплаты зафиксирована — возвращается ссылка на уже существующий файл.
  */
 function getOrCreateInvoiceUrl(payload) {
+  portal_guard_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName('Payouts');

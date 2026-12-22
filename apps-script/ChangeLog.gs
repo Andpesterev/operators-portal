@@ -2,24 +2,21 @@
  * ChangeLog.gs — журнал изменений оператора.
  *
  * Лист "Change_Log" (создаётся сам при первой записи). Строки только добавляются:
- *   LogID | CreatedAt | OperatorID | OperatorName | Category | Field | Date | OldValue | NewValue | ChangedBy | Comment | Visible
+ *   LogID | CreatedAt | OperatorID | OperatorName | Category | Field | Date | OldValue | NewValue | ChangedBy | Comment
  *   Category  — rate / hours / timeoff / profile.
  *   Date      — день, к которому относится изменение (часы, отгул) или дата начала ставки.
- *   ChangedBy — Manager или Operator. У портала один общий пароль, поэтому имя менеджера неизвестно.
- *   Visible   — FALSE: оператор эту строку в mini app не видит.
+ *   ChangedBy — имя вошедшего в портал (PortalAuth.gs), Manager для кнопок бота, Operator для mini app.
  *
  * Пишут сюда: saveOperator, saveOperatorRate, deleteOperatorRate (Operators), saveMonthLogs (MonthLogs),
  * saveRateType (RateTypes), createTimeOffRequest, cancelTimeOffRequest, finalizeTimeOffRequest (TimeOff).
  * Ошибка журнала никогда не мешает самому сохранению: она только попадает в журнал выполнения.
  * Правки прямо в Google Таблице журнал не видит.
- *
- * Mini app: действие из doPost (TimeOff.gs) {action: 'history_list', initData}. Оператор определяется
- * только по подписи Telegram (как в обучении и Info), поэтому чужую историю получить нельзя.
+ * Читает журнал карточка оператора в портале: getOperatorHistory.
  */
 
 const CHANGE_LOG_SHEET_ = 'Change_Log';
 const CHANGE_LOG_HEADER_ = ['LogID', 'CreatedAt', 'OperatorID', 'OperatorName', 'Category', 'Field', 'Date',
-  'OldValue', 'NewValue', 'ChangedBy', 'Comment', 'Visible'];
+  'OldValue', 'NewValue', 'ChangedBy', 'Comment'];
 const CHANGE_LOG_MAX_ITEMS_ = 200;
 
 /** Поля профиля: ключ из формы, колонка в Operators (с 0), название. Порядок колонок — как в saveOperator. */
@@ -36,16 +33,13 @@ const CHANGE_LOG_PROFILE_FIELDS_ = [
   { key: 'accountNo', col: 11, label: 'Bank details' },
   { key: 'company', col: 12, label: 'Company' },
   { key: 'invoiceFrom', col: 20, label: 'Invoice from', def: 'Individuals' },
-  { key: 'roleType', col: 21, label: 'Access role', def: 'operator', hidden: true }
+  { key: 'roleType', col: 21, label: 'Access role', def: 'operator' }
 ];
-
-/** Значения этих полей в mini app не отправляются, видно только сам факт изменения. */
-const CHANGE_LOG_MASKED_FIELDS_ = ['Bank details'];
 
 // ---------- Запись ----------
 
 /**
- * Добавляет записи. entry: {operatorId, operatorName?, category, field, date?, oldValue?, newValue?, by?, comment?, hidden?}
+ * Добавляет записи. entry: {operatorId, operatorName?, category, field, date?, oldValue?, newValue?, by?, comment?}
  * insideLock = true, если вызывающий код уже держит script lock.
  */
 function changeLog_append_(entries, insideLock) {
@@ -57,8 +51,7 @@ function changeLog_append_(entries, insideLock) {
       const opId = String(e.operatorId || '').trim();
       return [
         'CH-' + Utilities.getUuid().slice(0, 8), now, opId, e.operatorName || names[opId] || '',
-        e.category, e.field, e.date || '', e.oldValue, e.newValue, e.by || 'Manager', e.comment || '',
-        e.hidden ? 'FALSE' : 'TRUE'
+        e.category, e.field, e.date || '', e.oldValue, e.newValue, e.by || portal_actorName_(), e.comment || ''
       ].map(changeLog_cellText_);
     });
 
@@ -127,15 +120,15 @@ function changeLog_profile_(operatorId, oldRow, newRow, oldLanguages, newLanguag
       return [{ operatorId: operatorId, operatorName: name, category: 'profile', field: 'Profile', newValue: 'Created' }];
     }
     const entries = [];
-    const add = function (field, before, after, hidden) {
+    const add = function (field, before, after) {
       if (before === after) return;
       entries.push({
         operatorId: operatorId, operatorName: name, category: 'profile', field: field,
-        oldValue: before, newValue: after, hidden: hidden
+        oldValue: before, newValue: after
       });
     };
     CHANGE_LOG_PROFILE_FIELDS_.forEach(function (f) {
-      add(f.label, changeLog_profileText_(oldRow[f.col], f), changeLog_profileText_(newRow[f.col], f), f.hidden);
+      add(f.label, changeLog_profileText_(oldRow[f.col], f), changeLog_profileText_(newRow[f.col], f));
     });
     if (newLanguages !== undefined) {
       add('Languages', normalizeLanguages_(oldLanguages).join(', '), normalizeLanguages_(newLanguages).join(', '));
@@ -249,22 +242,11 @@ function changeLog_timeOff_(operatorId, days, oldStatus, newStatus, by) {
   }));
 }
 
-// ---------- Чтение для mini app ----------
+// ---------- Чтение для карточки оператора в портале ----------
 
-function history_handleRequest(body) {
-  try {
-    const action = String((body && body.action) || '');
-    const user = training_resolveUser_(training_verifyInitData_(body && body.initData));
-    if (action !== 'history_list') return { ok: false, error: 'Unknown action' };
-    if (!user.operatorId) return { ok: false, error: 'Operator ID is missing. Ask your manager.' };
-    return { ok: true, items: history_listFor_(user.operatorId) };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-}
-
-/** Видимые записи оператора, свежие сверху. Одинаковое изменение нескольких дней сразу = одна запись с датами. */
-function history_listFor_(operatorId) {
+/** Записи оператора, свежие сверху. Одинаковое изменение нескольких дней сразу = одна запись с датами. */
+function getOperatorHistory(operatorId) {
+  portal_guard_();
   const sheet = getSS().getSheetByName(CHANGE_LOG_SHEET_);
   if (!sheet) return [];
   const data = sheet.getDataRange().getValues();
@@ -281,17 +263,14 @@ function history_listFor_(operatorId) {
   for (let i = data.length - 1; i >= 1; i--) {
     const r = data[i];
     if (String(r[col.OperatorID] || '').trim() !== String(operatorId).trim()) continue;
-    if (String(r[col.Visible]).trim().toUpperCase() !== 'TRUE') continue;
 
-    const field = String(r[col.Field]);
-    const masked = CHANGE_LOG_MASKED_FIELDS_.indexOf(field) > -1;
     const item = {
       at: history_text_(r[col.CreatedAt], 'yyyy-MM-dd HH:mm').slice(0, 16),
       category: String(r[col.Category]),
-      field: field,
+      field: String(r[col.Field]),
       dates: [],
-      oldValue: masked ? '' : String(r[col.OldValue]).trim(),
-      newValue: masked ? 'Updated' : String(r[col.NewValue]).trim(),
+      oldValue: String(r[col.OldValue]).trim(),
+      newValue: String(r[col.NewValue]).trim(),
       by: String(r[col.ChangedBy]),
       comment: String(r[col.Comment])
     };

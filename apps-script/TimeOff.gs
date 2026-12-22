@@ -4,6 +4,7 @@ const OPERATORS_SHEET_NAME = 'Operators';
 
 
 function doPost(e) {
+  portal_setSystemActor_(); // mini app и бот проверяются ниже, вход в портал им не нужен
   try {
     const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '';
     if (!rawBody) {
@@ -53,11 +54,6 @@ function doPost(e) {
       return jsonResponse(info_handleRequest(data));
     }
 
-    // Change history (Change_Log)
-    if (String(data.action || '').indexOf('history_') === 0) {
-      return jsonResponse(history_handleRequest(data));
-    }
-
     return jsonResponse({ ok: false, error: 'Unknown action' });
   } catch (err) {
     Logger.log('doPost error: ' + err.message);
@@ -66,6 +62,7 @@ function doPost(e) {
 }
 
 function createTimeOffRequest(payload) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(TIMEOFF_SHEET_NAME);
   if (!sheet) {
@@ -148,6 +145,7 @@ function createTimeOffRequest(payload) {
 }
 
 function cancelTimeOffRequest(payload) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(TIMEOFF_SHEET_NAME);
   if (!sheet) {
@@ -232,6 +230,7 @@ function cancelTimeOffRequest(payload) {
 }
 
 function notifyManagerAboutRequest(requestId, opName, opId, daysList, commonNote) {
+  portal_guard_();
   const manager = findManagerOperator();
   if (!manager || !manager.telegram) {
     Logger.log('Manager with Telegram ID not found');
@@ -281,6 +280,7 @@ function notifyManagerAboutRequest(requestId, opName, opId, daysList, commonNote
 }
 
 function handleTelegramWebhook(update) {
+  portal_guard_();
   if (!update.callback_query) return;
 
   const cq = update.callback_query;
@@ -310,6 +310,7 @@ function handleTelegramWebhook(update) {
 }
 
 function finalizeTimeOffRequest(requestId, decision, managerComment) {
+  portal_guard_();
   const ss = getSS();
   const reqSheet = ss.getSheetByName(TIMEOFF_SHEET_NAME);
   if (!reqSheet) {
@@ -398,6 +399,7 @@ function finalizeTimeOffRequest(requestId, decision, managerComment) {
 }
 
 function findManagerOperator() {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(OPERATORS_SHEET_NAME);
   if (!sheet) return null;
@@ -425,6 +427,7 @@ function findManagerOperator() {
 }
 
 function findOperatorByTelegramFallback(tgId, tgUsername) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(OPERATORS_SHEET_NAME);
   if (!sheet) return null;
@@ -452,6 +455,7 @@ function findOperatorByTelegramFallback(tgId, tgUsername) {
 }
 
 function getWebAppUrl() {
+  portal_guard_();
   const propUrl = PropertiesService.getScriptProperties().getProperty('WEB_APP_URL');
   const url = propUrl ? String(propUrl).trim() : '';
   if (!url) {
@@ -461,12 +465,14 @@ function getWebAppUrl() {
 }
 
 function getBotToken() {
+  portal_guard_();
   const token = PropertiesService.getScriptProperties().getProperty('TELEGRAM_BOT_TOKEN');
   if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not set in Script Properties');
   return token.trim();
 }
 
 function sendTelegramMessage(chatId, text, replyMarkup) {
+  portal_guard_();
   const token = getBotToken();
   const payload = {
     chat_id: chatId,
@@ -490,6 +496,7 @@ function sendTelegramMessage(chatId, text, replyMarkup) {
 }
 
 function answerCallbackQuery(callbackQueryId, text) {
+  portal_guard_();
   const token = getBotToken();
   UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
     method: 'post',
@@ -503,6 +510,7 @@ function answerCallbackQuery(callbackQueryId, text) {
 }
 
 function editTelegramMessageText(chatId, messageId, newText, replyMarkup) {
+  portal_guard_();
   const token = getBotToken();
   const payload = {
     chat_id: chatId,
