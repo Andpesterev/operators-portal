@@ -108,6 +108,7 @@
     <div class="tab" onclick="switchTab(2)">🏢 Компании</div>
     <div class="tab" id="tabTicketsNews" onclick="switchTab(3)">🎫 Тикеты</div>
     <div class="tab" onclick="switchTab(4); training_loadDashboard();">🎓 Обучение</div>
+    <div class="tab" onclick="switchTab(5)">❓ Помощь</div>
   </div>
 
   <div class="view active" id="view-0">
@@ -2647,5 +2648,6 @@ IBAN / SWIFT
     }
   </script>
   <?!= HtmlService.createHtmlOutputFromFile('TrainingDashboard').getContent(); ?>
+  <?!= HtmlService.createHtmlOutputFromFile('ManagerGuide').getContent(); ?>
 </body>
 </html>

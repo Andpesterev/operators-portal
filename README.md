@@ -6,9 +6,17 @@
 
 - `apps-script/` — полный код проекта Apps Script (все `.gs` и `.html`, плюс `appsscript.json`). `cloudflare/` — файлы mini app.
 - На Маке Андрея папка `Documents/Personal Work/Val_Operators/operators_portal`: `apps-script/*.js` — живая копия для `clasp` (те же файлы, расширение `.js`), `wrangler` — для Cloudflare. Перед каждой заливкой делается бэкап в `backups/apps-script-ДАТА`.
-- Развёртывания: **@209 «MiniApp with passwd»** — рабочее (портал, mini app, webhook бота); **@211 «MiniAppWithTraining»** — тестовое. @209/@211 — это названия развёртываний, номер версии у них свой (с 20.12 обе на версии **214**).
+- Развёртывания: **@209 «MiniApp with passwd»** — рабочее (портал, mini app, webhook бота); **@211 «MiniAppWithTraining»** — тестовое. @209/@211 — это названия развёртываний, номер версии у них свой (с 21.12 обе на версии **216**).
 - Порядок: `clasp push` в HEAD → проверка портала через `/dev` → после «да» Андрея одна новая версия и переключение @209 и @211 на неё. Новых развёртываний не создаём, версии экономим (лимит 200). Откат — переключить обратно на прошлую версию.
 - Каждое изменение записывается в CHANGELOG с перечнем файлов.
+
+## Инструкции для менеджера и операторов
+
+- Текст правится в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md`, `docs/operator-guide.md`, скриншоты в `docs/img/`.
+- Страницы собираются командой `node tools/build-docs.mjs`: `cloudflare/help.html` (инструкция оператора, открывается из раздела «ℹ️ Info» в mini app) и `apps-script/ManagerGuide.html` (вкладка «❓ Помощь» в портале, за паролем). Собранные файлы руками не правим.
+- Каждый выпуск, который меняет то, что видят люди, обновляет инструкцию, пересобирает страницы и упоминает это в CHANGELOG.
+- Раздел «ℹ️ Info» в mini app (`cloudflare/info.html`): инструкция + документы из папки Google Drive «Operators Info» (`apps-script/Info.gs`, папка в `INFO_DEFAULT_FOLDER_ID` или Script Property `INFO_FOLDER_ID`). Менеджер просто кладёт файлы в папку; порядок — номер в начале имени, подпапка = группа; доступ к файлам «все, у кого есть ссылка».
+- Cloudflare: `info.html`, `help.html` и папку `help-img/` загружать вместе с `index.html` и `training.html`.
 
 ## Должности / типы ставок
 
@@ -47,6 +55,10 @@
 | `apps-script/Config.gs`, `Payouts.gs`, `appsscript.json` | Apps Script | без изменений, для полноты |
 | `cloudflare/index.html` | Cloudflare, вместе с `training.html` | ваш mini app + ссылка «📚 Training» |
 | `cloudflare/training.html` | Cloudflare, вместе с `index.html` | новый |
+| `cloudflare/info.html` | Cloudflare, вместе с `index.html` | новый (раздел «ℹ️ Info») |
+| `apps-script/Info.gs` | Apps Script, `Info` | новый (список документов для «ℹ️ Info») |
+| `cloudflare/help.html` | Cloudflare, вместе с `index.html` | новый (инструкция оператора, собирается из `docs/`) |
+| `apps-script/ManagerGuide.html` | Apps Script, HTML-файл `ManagerGuide` | новый (инструкция менеджера, собирается из `docs/`) |
 
 В репозитории лежит полный код проекта: файлы можно заливать все разом (`clasp push`).
 

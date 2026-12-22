@@ -5,6 +5,37 @@
 
 ---
 
+### 2026-12-21 · инструкции · новый скриншот вкладок · Claude · версия: не выпущено
+- `docs/img/manager-tabs.png` заменён на скриншот Андрея с вкладкой «❓ Помощь», `apps-script/ManagerGuide.html` пересобран. README: `help.html` открывается из «ℹ️ Info» (раньше было «❓ Help»).
+- Файлы: `apps-script/ManagerGuide.html`. Уйдёт в портал со следующим выпуском.
+
+### 2026-12-21 · портал · ВЫПУСК в рабочее @209 · версия 216 · Claude (с «да» Андрея, 13:34)
+- Версия **216** «Help tab rename + guide screenshots» на рабочем **@209** и тестовом **@211** (обе были на 215). Cloudflare: wrangler version `9ecad4fb-6dbd-436e-83ef-5d82ced6dc08`.
+- Проверено: `/help` (строка «Версия портала: 216»), `/`, `/info` отвечают 200; `info_list` на рабочем `/exec` отвечает.
+- Бэкап кода до изменений: `operators_portal/backups/apps-script-20261221-132450`.
+- Откат: @209 и @211 на версию 215, `wrangler rollback` к `d966d35e`.
+
+### 2026-12-21 · портал · вкладка «❓ Помощь» + скриншоты в инструкции · Claude · версия: 216
+- Вкладка «❓ Инструкция» переименована в **«❓ Помощь»**: длинное название переносилось на две строки.
+- Инструкции перенесены из Claude Docs с правками Андрея: два первых скриншота менеджера (`docs/img/manager-login.png`, `docs/img/manager-tabs.png`), строка «Версия портала: 216».
+- `tools/build-docs.mjs`: строка версии распознаётся и без курсива.
+- Файлы: `apps-script/Index.html`, `apps-script/ManagerGuide.html`, `cloudflare/help.html`.
+
+### 2026-12-21 · портал + mini app · ВЫПУСК в рабочее @209 · версия 215 · Claude (с «да» Андрея, 13:06)
+- Версия **215** «Guides tab + mini app Info section»: вкладка «❓ Инструкция» в портале, раздел «ℹ️ Info» в mini app (инструкция + документы из папки Drive). На неё переключены рабочее **@209** и тестовое **@211** (обе были на 214). Новых развёртываний нет.
+- Cloudflare `operator-portal-app`: загружены `index.html`, `training.html`, `info.html`, `help.html` (wrangler version `d966d35e-ee5d-4a45-963c-62bfb376dfd4`). Cloudflare отдаёт страницы без `.html` (307 с `/info.html` на `/info`), ссылки работают.
+- Проверено: страницы отвечают 200, `info_list` на рабочем `/exec` отвечает (без Telegram — отказ, как и должно). Список документов в Telegram проверяет Андрей.
+- Бэкап кода до изменений: `operators_portal/backups/apps-script-20261221-130433`.
+- Откат: @209 и @211 обратно на версию 214 и `wrangler rollback` к прошлой версии воркера.
+
+### 2026-12-21 · инструкции · инструкции менеджера и оператора · Claude · версия: 215
+- Текст инструкций ведётся в Claude Docs (ссылки в `docs/README.md`), копия для сборки — `docs/manager-guide.md` и `docs/operator-guide.md`, скриншоты в `docs/img/`.
+- Сборка страниц: `node tools/build-docs.mjs`. Из `operator-guide.md` получается `cloudflare/help.html` (картинки копируются в `cloudflare/help-img/`), из `manager-guide.md` — `apps-script/ManagerGuide.html` (картинки встраиваются прямо в файл и наружу не публикуются).
+- Портал: новая вкладка **«❓ Инструкция»** с оглавлением. Mini app: ссылка **«❓ Help»** рядом с «📚 Training», ведёт на `help.html` с кнопкой «← Back».
+- Правило: каждый выпуск, который меняет то, что видят менеджер или оператор, обновляет инструкцию и пересобирает страницы.
+- Раздел **«ℹ️ Info»** в mini app (`cloudflare/info.html`, ссылка рядом с «📚 Training» вместо «❓ Help»): инструкция оператора + список документов из папки Google Drive «Operators Info». Порядок — номер в начале имени файла («01 Контакты.pdf»), подпапка = группа. Список отдаётся только оператору, которого сервер узнал по подписи Telegram (проверка как у обучения). Файлы открываются ссылкой Drive, поэтому нужен доступ «все, у кого есть ссылка». Кэш списка 10 минут, сбросить сразу — функция `info_clearCache` в редакторе. Папку можно сменить Script Property `INFO_FOLDER_ID`.
+- Файлы: `apps-script/Info.gs` (новый), `apps-script/TimeOff.gs` (маршрут `info_*` в `doPost`), `apps-script/ManagerGuide.html` (новый), `apps-script/Index.html`, `cloudflare/info.html` (новый), `cloudflare/help.html` (новый), `cloudflare/index.html`.
+
 ### 2026-12-20 · портал · ВЫПУСК в рабочее @209 · версия 214 · Claude (с «да» Андрея, 22:06)
 - Версия **214** «Positions as rate types + operator languages» из HEAD: должности как типы ставок + языки операторов. На неё переключены рабочее **@209** и тестовое **@211** (обе были на 213). Новых развёртываний нет.
 - Бэкап кода до изменений: `operators_portal/backups/apps-script-20261220-205202`.

@@ -48,6 +48,11 @@ function doPost(e) {
       return jsonResponse(training_handleRequest(data));
     }
 
+    // Info section (documents from Google Drive)
+    if (String(data.action || '').indexOf('info_') === 0) {
+      return jsonResponse(info_handleRequest(data));
+    }
+
     return jsonResponse({ ok: false, error: 'Unknown action' });
   } catch (err) {
     Logger.log('doPost error: ' + err.message);
