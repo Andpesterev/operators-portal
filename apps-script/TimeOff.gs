@@ -53,6 +53,11 @@ function doPost(e) {
       return jsonResponse(info_handleRequest(data));
     }
 
+    // Change history (Change_Log)
+    if (String(data.action || '').indexOf('history_') === 0) {
+      return jsonResponse(history_handleRequest(data));
+    }
+
     return jsonResponse({ ok: false, error: 'Unknown action' });
   } catch (err) {
     Logger.log('doPost error: ' + err.message);
@@ -123,6 +128,8 @@ function createTimeOffRequest(payload) {
     ]);
   });
 
+  changeLog_timeOff_(opId, sortedDays, '', 'Pending', 'Operator');
+
   const sentInfo = notifyManagerAboutRequest(requestId, opName, opId, sortedDays, commonNote);
   if (sentInfo && sentInfo.chatId && sentInfo.messageId) {
     const lastRow = sheet.getLastRow();
@@ -168,6 +175,7 @@ function cancelTimeOffRequest(payload) {
   const data = sheet.getDataRange().getValues();
   const matchingRows = [];
   const cancelledDates = [];
+  const cancelledDays = [];
   let mgrChatId = '';
   let mgrMsgId = '';
 
@@ -191,6 +199,7 @@ function cancelTimeOffRequest(payload) {
 
     matchingRows.push(i + 1);
     cancelledDates.push(`${dateStr} (${Number(row[4] || 0)}h)`);
+    cancelledDays.push({ date: dateStr, note: String(row[5] || '').trim() });
     if (!mgrChatId && row[12]) mgrChatId = String(row[12]).trim();
     if (!mgrMsgId && row[13]) mgrMsgId = String(row[13]).trim();
   }
@@ -204,6 +213,7 @@ function cancelTimeOffRequest(payload) {
     sheet.getRange(rowIdx, 8).setValue('Cancelled');
     sheet.getRange(rowIdx, 11).setValue(nowStr);
   });
+  changeLog_timeOff_(operator.id, cancelledDays, 'Pending', 'Cancelled', 'Operator');
 
   if (mgrChatId && mgrMsgId) {
     const updatedText =
@@ -344,6 +354,10 @@ function finalizeTimeOffRequest(requestId, decision, managerComment) {
   }
 
   const requestedDatesList = [];
+  const requestOperatorId = matchedRows[0].operatorId;
+  const hoursBefore = decision === 'Approved' && workLogsSheet
+    ? changeLog_safe_(() => changeLog_hoursByDate_(workLogsSheet.getDataRange().getValues(), requestOperatorId))
+    : null;
 
   matchedRows.forEach(item => {
     requestedDatesList.push(`${item.date} (${item.hours}h)`);
@@ -365,6 +379,14 @@ function finalizeTimeOffRequest(requestId, decision, managerComment) {
     reqSheet.getRange(item.rowIndex, 9).setValue(managerComment || '');
     reqSheet.getRange(item.rowIndex, 11).setValue(nowStr);
   });
+
+  changeLog_timeOff_(requestOperatorId, matchedRows, 'Pending', decision, 'Manager');
+  if (hoursBefore) {
+    const hoursAfter = {};
+    const notes = {};
+    matchedRows.forEach(item => { hoursAfter[item.date] = item.hours; notes[item.date] = 'Time off approved'; });
+    changeLog_hours_(requestOperatorId, hoursBefore, hoursAfter, Object.keys(hoursAfter), notes);
+  }
 
   if (operatorTgId) {
     const statusText = decision === 'Approved'

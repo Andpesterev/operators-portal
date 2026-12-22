@@ -221,14 +221,21 @@ function renameRateTypeInRates_(fromName, toName) {
   const range = sheet.getRange(2, 5, last - 1, 1);
   const values = range.getValues();
   const key = String(fromName || '').trim().toLowerCase();
+  const opIds = sheet.getRange(2, 2, last - 1, 1).getValues();
+  const affected = {};
   let changed = 0;
   for (let i = 0; i < values.length; i++) {
     if (String(values[i][0] || '').trim().toLowerCase() === key) {
       values[i][0] = toName;
+      const opId = String(opIds[i][0] || '').trim();
+      if (opId) affected[opId] = true;
       changed++;
     }
   }
-  if (changed) range.setValues(values);
+  if (changed) {
+    range.setValues(values);
+    changeLog_rateTypeRenamed_(Object.keys(affected), fromName, toName);
+  }
   return changed;
 }
 
