@@ -62,18 +62,6 @@ function findOperatorById_(operatorId) {
   return null;
 }
 
-function resolveOperatorFromParams_(e) {
-  const params = (e && e.parameter) ? e.parameter : {};
-  const paramOpId = params.operatorId ? String(params.operatorId).trim() : '';
-  if (paramOpId) {
-    const byId = findOperatorById_(paramOpId);
-    if (byId) return byId;
-  }
-  const tgId = params.tgId ? String(params.tgId).trim() : '';
-  const tgUsername = params.tgUsername ? String(params.tgUsername).trim() : '';
-  return findOperatorByTelegram(tgId, tgUsername);
-}
-
 function sanitizeOperatorProfile(op) {
   return {
     id: op.id || '',

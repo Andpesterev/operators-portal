@@ -22,26 +22,9 @@ function doPost(e) {
       return jsonResponse({ ok: true });
     }
 
-    // 2. Time-Off actions from Mini App
-    if (data.action === 'submitTimeOffRequest') {
-      return jsonResponse(createTimeOffRequest(data));
-    }
-
-    if (data.action === 'cancelTimeOffRequest') {
-      return jsonResponse(cancelTimeOffRequest(data));
-    }
-
-    // 3. Tickets & News actions from Mini App
-    if (data.action === 'createTicket') {
-      return jsonResponse(createOperatorTicket(data));
-    }
-
-    if (data.action === 'replyTicketOrNews') {
-      return jsonResponse(replyToTicketOrNews(data));
-    }
-
-    if (data.action === 'closeTicketOrNews') {
-      return jsonResponse(closeTicketOrNews(data));
+    // 2. Mini App: calendar, time-off, tickets and news. The caller is identified by the Telegram signature (MiniApp.gs)
+    if (miniApp_isAction_(data.action)) {
+      return jsonResponse(miniApp_handleRequest_(data));
     }
 
     // Training module

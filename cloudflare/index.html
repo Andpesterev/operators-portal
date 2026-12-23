@@ -554,17 +554,13 @@
       tg.expand();
     }
 
+    // Подпись Telegram: по ней сервер узнаёт, кто открыл приложение. tgId ниже нужен только для показа на экране.
+    const initData = tg ? (tg.initData || '') : '';
     let tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
     let tgId = tgUser && tgUser.id ? String(tgUser.id) : '';
-    let tgUsername = tgUser && tgUser.username ? String(tgUser.username) : '';
 
     const urlParams = new URLSearchParams(window.location.search);
-    if (!tgId && urlParams.get('tgId')) {
-      tgId = String(urlParams.get('tgId')).trim();
-    }
-    if (!tgUsername && urlParams.get('tgUsername')) {
-      tgUsername = String(urlParams.get('tgUsername')).trim();
-    }
+    // Работает только для менеджера: кнопка «Open Calendar» в боте. Остальным сервер отдаёт их собственные данные.
     let targetOperatorId = urlParams.get('operatorId') ? String(urlParams.get('operatorId')).trim() : '';
 
     function extractTicketIdFromParams() {
@@ -585,6 +581,7 @@
 
     let currentCalendarData = null;
     let currentOperatorData = null;
+    let currentViewer = null; // кто открыл приложение; менеджер может смотреть чужой календарь
     let currentEarningsData = null;
     let currentTickets = [];
     let currentNews = [];
@@ -623,8 +620,7 @@
     const HOME_CACHE_MAX_MONTHS = 3;
 
     function homeCacheKey() {
-      const who = tgId || tgUsername;
-      return (who || targetOperatorId) ? `${HOME_CACHE_PREFIX}${who}:${targetOperatorId}` : '';
+      return tgId ? `${HOME_CACHE_PREFIX}${tgId}:${targetOperatorId}` : '';
     }
 
     function homeCacheStore() {
@@ -665,16 +661,6 @@
       return document.getElementById('monthPicker').value || new Date().toISOString().slice(0, 7);
     }
 
-    function fetchPortalData(month) {
-      const query = new URLSearchParams({
-        tgId: tgId,
-        tgUsername: tgUsername,
-        operatorId: targetOperatorId,
-        month: month
-      });
-      return fetch(`${API_URL}?${query.toString()}`).then(r => r.json());
-    }
-
     function setLoadNote(html) {
       document.getElementById('loadNote').innerHTML = html;
     }
@@ -690,6 +676,10 @@
     function reloadCalendar() {
       if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) {
         showDenied('API_URL is not configured in index.html');
+        return;
+      }
+      if (!initData) {
+        showDenied('Please open this app from the Telegram bot.');
         return;
       }
 
@@ -711,7 +701,7 @@
       loadsInFlight++;
       setLoadNote(loadedMonth ? 'Updating...' : 'Loading...');
 
-      return fetchPortalData(month)
+      return fetchAppData(month)
         .then(data => {
           if (seq !== loadSeq) return; // уже выбран другой месяц или ушёл более новый запрос
           if (!data || !data.authorized) {
@@ -751,6 +741,7 @@
         || getFeedSignature(currentTickets, currentNews) !== getFeedSignature(nextTickets, nextNews);
 
       loadedMonth = month;
+      currentViewer = data.viewer || null;
       currentCalendarData = data.calendar;
       currentOperatorData = data.operator;
       currentEarningsData = data.earnings || null;
@@ -812,7 +803,7 @@
     function pollTicketsAndNewsSilent(afterSend) {
       if (document.visibilityState === 'hidden') return;
       if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) return;
-      if (!tgId && !tgUsername && !targetOperatorId) return;
+      if (!initData) return;
       if (loadsInFlight) { // второй одновременный запрос только замедлит первый
         if (afterSend === true) pollAgain = true;
         return;
@@ -825,7 +816,7 @@
       const month = loadedMonth;
       const seq = ++loadSeq;
       loadsInFlight++;
-      fetchPortalData(month)
+      fetchAppData(month)
         .then(data => {
           if (seq !== loadSeq || !data || !data.authorized) return;
           setLoadNote('');
@@ -852,10 +843,7 @@
     }
 
     function isManagerViewer() {
-      const role = currentOperatorData && currentOperatorData.roleType
-        ? String(currentOperatorData.roleType).trim().toLowerCase()
-        : '';
-      return role === 'manager';
+      return Boolean(currentViewer && currentViewer.roleType === 'manager');
     }
 
     function updateTabBadges() {
@@ -1107,8 +1095,6 @@
 
       const payload = {
         action: 'submitTimeOffRequest',
-        tgId: tgId,
-        tgUsername: tgUsername,
         comment: commentVal,
         days: sortedDates.map(dateStr => ({
           date: dateStr,
@@ -1127,11 +1113,11 @@
           pickedRequestDates.clear();
           document.getElementById('reqComment').value = '';
           updateNewRequestPanel();
-          setTimeout(() => reloadCalendar(), 1500);
+          reloadCalendar();
         })
         .catch(err => {
           btn.disabled = false;
-          statusEl.innerHTML = `<span class="err-text">Network error: ${escapeHtml(err.message)}</span>`;
+          statusEl.innerHTML = `<span class="err-text">Error: ${escapeHtml(err.message)}</span>`;
         });
     }
 
@@ -1141,17 +1127,15 @@
 
       sendPortalPost({
         action: 'cancelTimeOffRequest',
-        tgId: tgId,
-        tgUsername: tgUsername,
         requestId: requestId
       })
         .then(() => {
           statusEl.innerHTML = '<span class="ok-text">Request cancelled.</span>';
           document.getElementById('dayDetailsBox').innerHTML = 'Request cancelled.';
-          setTimeout(() => reloadCalendar(), 1500);
+          reloadCalendar();
         })
         .catch(err => {
-          statusEl.innerHTML = `<span class="err-text">Network error: ${escapeHtml(err.message)}</span>`;
+          statusEl.innerHTML = `<span class="err-text">Error: ${escapeHtml(err.message)}</span>`;
         });
     }
 
@@ -1191,9 +1175,6 @@
 
       sendPortalPost({
         action: 'createTicket',
-        tgId: tgId,
-        tgUsername: tgUsername,
-        operatorId: opId,
         title: subj,
         body: body
       })
@@ -1226,9 +1207,7 @@
           updateTabBadges();
           renderTicketsList();
 
-          setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
-          setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
-          setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
+          pollTicketsAndNewsSilent(true);
         })
         .catch(err => {
           btn.disabled = false;
@@ -1365,14 +1344,7 @@
     }
 
     function fetchAndOpenExternalItem(itemId) {
-      const query = new URLSearchParams({
-        action: 'getTicket',
-        ticketId: itemId,
-        tgId: tgId,
-        tgUsername: tgUsername
-      });
-      fetch(`${API_URL}?${query.toString()}`)
-        .then(r => r.json())
+      postToPortal({ action: 'app_getTicket', ticketId: itemId })
         .then(res => {
           if (res && res.item) {
             externalDetailItem = res.item;
@@ -1504,8 +1476,7 @@
 
       const asManager = isManagerViewer();
       const senderRole = asManager ? 'manager' : 'operator';
-      const senderId = currentOperatorData ? currentOperatorData.id : (asManager ? 'MGR' : '');
-      const senderName = currentOperatorData ? currentOperatorData.name : (asManager ? 'Manager' : 'Operator');
+      const senderName = currentViewer ? currentViewer.name : (asManager ? 'Manager' : 'Operator');
 
       applyOptimisticMessageToLocalItem(itemId, senderRole, senderName, text, Boolean(closeAfter));
       closeItemDetailModal();
@@ -1513,16 +1484,11 @@
       sendPortalPost({
         action: 'replyTicketOrNews',
         itemId: itemId,
-        senderRole: senderRole,
-        senderId: senderId,
-        senderName: senderName,
         text: text,
         closeAfter: Boolean(closeAfter)
       })
         .then(() => {
-          setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
-          setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
-          setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
+          pollTicketsAndNewsSilent(true);
         })
         .catch(err => alert('Error: ' + err.message));
     }
@@ -1533,8 +1499,7 @@
 
       const asManager = isManagerViewer();
       const actorRole = asManager ? 'manager' : 'operator';
-      const actorId = currentOperatorData ? currentOperatorData.id : (asManager ? 'MGR' : '');
-      const actorName = currentOperatorData ? currentOperatorData.name : (asManager ? 'Manager' : 'Operator');
+      const actorName = currentViewer ? currentViewer.name : (asManager ? 'Manager' : 'Operator');
 
       if (text) {
         applyOptimisticMessageToLocalItem(itemId, actorRole, actorName, text, true);
@@ -1543,16 +1508,11 @@
         sendPortalPost({
           action: 'replyTicketOrNews',
           itemId: itemId,
-          senderRole: actorRole,
-          senderId: actorId,
-          senderName: actorName,
           text: text,
           closeAfter: true
         })
           .then(() => {
-            setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
-            setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
-            setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
+            pollTicketsAndNewsSilent(true);
           })
           .catch(err => alert('Error: ' + err.message));
         return;
@@ -1570,33 +1530,43 @@
 
       sendPortalPost({
         action: 'closeTicketOrNews',
-        itemId: itemId,
-        actorRole: actorRole,
-        actorName: actorName
+        itemId: itemId
       })
         .then(() => {
-          setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
-          setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
-          setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
+          pollTicketsAndNewsSilent(true);
         })
         .catch(err => alert('Error: ' + err.message));
     }
 
-    function sendPortalPost(payload) {
+    /** Любой запрос к серверу идёт с подписью Telegram. */
+    function postToPortal(payload) {
       return fetch(API_URL, {
         method: 'POST',
-        mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(Object.assign({ initData: initData }, payload))
+      }).then(r => r.json());
+    }
+
+    /** Все данные экрана за месяц: календарь, заработок, тикеты, новости, профиль. */
+    function fetchAppData(month) {
+      return postToPortal({ action: 'app_getData', operatorId: targetOperatorId, month: month });
+    }
+
+    /** Действие (заявка, тикет, ответ): отказ сервера становится ошибкой, а не «отправлено». */
+    function sendPortalPost(payload) {
+      return postToPortal(payload).then(res => {
+        if (!res || res.ok === false) throw new Error((res && res.error) || 'Request failed');
+        return res;
       });
     }
 
     function escapeHtml(str) {
       return String(str || '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function linkifyEscaped(rawText) {
