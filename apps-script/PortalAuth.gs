@@ -3,7 +3,7 @@
  *
  * Лист "Portal_Users" (создаётся при выдаче первого входа):
  *   Login | Name | OperatorID | Active | PasswordHash | Salt | CreatedAt | LastLoginAt | Access
- *   Access — ALL (полный доступ) или разделы через запятую: accounting, team, companies, tickets, training.
+ *   Access — ALL (полный доступ) или разделы через запятую: accounting, team, companies, tickets, training, changelog.
  * Пароль создаёт портал и показывает один раз; в таблице лежит только его отпечаток (HMAC с секретом
  * из Script Property PORTAL_SESSION_SECRET, который создаётся сам). Главный вход: логин admin и пароль
  * ADMIN_PASSWORD, ссылка ?pass=… продолжает работать.
@@ -16,7 +16,7 @@
 
 const PORTAL_USERS_SHEET_ = 'Portal_Users';
 const PORTAL_USERS_HEADER_ = ['Login', 'Name', 'OperatorID', 'Active', 'PasswordHash', 'Salt', 'CreatedAt', 'LastLoginAt', 'Access'];
-const PORTAL_SECTIONS_ = ['accounting', 'team', 'companies', 'tickets', 'training'];
+const PORTAL_SECTIONS_ = ['accounting', 'team', 'companies', 'tickets', 'training', 'changelog'];
 const PORTAL_ADMIN_LOGIN_ = 'admin';
 const PORTAL_SESSION_HOURS_ = 12;
 const PORTAL_MAX_FAILS_ = 20;
@@ -95,6 +95,7 @@ function portal_actions_() {
     training_admin_saveLesson: training_admin_saveLesson, training_admin_getAccess: training_admin_getAccess,
     training_admin_setAccessBulk: training_admin_setAccessBulk, training_admin_unlockQuiz: training_admin_unlockQuiz
   });
+  add('changelog', { getChangeLogReport: getChangeLogReport });
   add('admin', {
     portal_listUsers: portal_listUsers, portal_createUser: portal_createUser, portal_setAccess: portal_setAccess,
     portal_resetPassword: portal_resetPassword, portal_setUserActive: portal_setUserActive
@@ -216,7 +217,7 @@ function portal_setUserActive(login, active) {
   });
 }
 
-/** sections: список разделов; все пять = полный доступ. Действует сразу, входить заново не нужно. */
+/** sections: список разделов; все = полный доступ. Действует сразу, входить заново не нужно. */
 function portal_setAccess(login, sections) {
   portal_requireAdmin_();
   const access = portal_accessText_(sections);

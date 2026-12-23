@@ -106,7 +106,7 @@
   <div class="tabs">
     <div class="tab active" onclick="switchTab(0)">⏱️ Учет</div>
     <div class="tab" onclick="switchTab(1)">👥 Команда</div>
-    <div class="tab" onclick="switchTab(2)">🏢 Компании</div>
+    <div class="tab" onclick="switchTab(2)">⚙️ SetUp</div>
     <div class="tab" id="tabTicketsNews" onclick="switchTab(3)">🎫 Тикеты</div>
     <div class="tab" onclick="switchTab(4); training_loadDashboard();">🎓 Обучение</div>
     <div class="tab" onclick="switchTab(5)">❓ Помощь</div>
@@ -187,41 +187,54 @@
   </div>
 
   <div class="view" id="view-2">
-    <div class="card">
-      <h2>
-        Компании для инвойсов
-        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openCompModal()">+ Добавить</button>
-      </h2>
-      <div id="companiesList">
-        <div style="font-size:12px; color:#777;">Загрузка компаний...</div>
-      </div>
+    <div class="card setup-sec" id="setupCompanies">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">🏢 Компании</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <button type="button" class="setup-add" onclick="openCompModal()">+ Добавить</button>
+        <div id="companiesList">
+          <div style="font-size:12px; color:#777;">Загрузка компаний...</div>
+        </div>
+      </div></div></div>
     </div>
-    <div class="card">
-      <h2>
-        Должности / типы ставок
-        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openRateTypeModal()">+ Добавить</button>
-      </h2>
-      <div style="font-size:11px; color:#777; margin-bottom:8px;">Перевод на другую должность — новая ставка с этим типом и датой начала. Вид определяет логику: «Рабочий» — обычная оплата, «Тренинг» — метка «Тр» в календаре, «Увольнение» — оператор становится неактивным.</div>
-      <div id="rateTypesList">
-        <div style="font-size:12px; color:#777;">Загрузка...</div>
-      </div>
+    <div class="card setup-sec" id="setupPositions">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">💼 Должности / типы ставок</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <button type="button" class="setup-add" onclick="openRateTypeModal()">+ Добавить</button>
+        <div style="font-size:11px; color:#777; margin-bottom:8px;">Перевод на другую должность — новая ставка с этим типом и датой начала. Вид определяет логику: «Рабочий» — обычная оплата, «Тренинг» — метка «Тр» в календаре, «Увольнение» — оператор становится неактивным.</div>
+        <div id="rateTypesList">
+          <div style="font-size:12px; color:#777;">Загрузка...</div>
+        </div>
+      </div></div></div>
     </div>
-    <div class="card" id="portalUsersCard" style="display:none;">
-      <h2>🔑 Доступ в портал</h2>
-      <div id="puList" style="font-size:12px; color:#777;">Загрузка...</div>
-      <div id="puNew">
-        <label>Оператор</label>
-        <select id="puOperator" onfocus="portalFillOperators_()"><option value="">-- Выберите оператора --</option></select>
-        <label>Логин (латиницей)</label>
-        <input type="text" id="puLogin" placeholder="anna.k" autocomplete="off" autocapitalize="none">
-      </div>
-      <label id="puAccessTitle">Доступ</label>
-      <div class="lang-checks" id="puAccess" style="flex-wrap: wrap;"></div>
-      <button type="button" id="puSave" onclick="portalSaveUser_()">Выдать вход</button>
-      <button type="button" id="puCancel" class="ghost" style="display:none;" onclick="portalEditAccess_()">Отмена</button>
-      <div id="puMsg" style="font-size:12px; color:#c62828; margin-top:6px;"></div>
-      <div id="puPass" class="pu-pass" style="display:none;"></div>
-      <div id="puPassHint" style="display:none; font-size:11px; color:#777; margin-top:4px;">Скопируйте и передайте лично: пароль показывается один раз.</div>
+    <div class="card setup-sec" id="portalUsersCard">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">🔑 Доступ в портал</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <div id="puList" style="font-size:12px; color:#777;">Загрузка...</div>
+        <div id="puNew">
+          <label>Оператор</label>
+          <select id="puOperator" onfocus="portalFillOperators_()"><option value="">-- Выберите оператора --</option></select>
+          <label>Логин (латиницей)</label>
+          <input type="text" id="puLogin" placeholder="anna.k" autocomplete="off" autocapitalize="none">
+        </div>
+        <label id="puAccessTitle">Доступ</label>
+        <div class="lang-checks" id="puAccess" style="flex-wrap: wrap;"></div>
+        <button type="button" id="puSave" onclick="portalSaveUser_()">Выдать вход</button>
+        <button type="button" id="puCancel" class="ghost" style="display:none;" onclick="portalEditAccess_()">Отмена</button>
+        <div id="puMsg" style="font-size:12px; color:#c62828; margin-top:6px;"></div>
+        <div id="puPass" class="pu-pass" style="display:none;"></div>
+        <div id="puPassHint" style="display:none; font-size:11px; color:#777; margin-top:4px;">Скопируйте и передайте лично: пароль показывается один раз.</div>
+      </div></div></div>
+    </div>
+    <div class="card setup-sec" id="setupChangeLog">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">📋 Change Log Report</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <div class="clr-period">
+          <div><label for="clrFrom">С</label><input type="date" id="clrFrom"></div>
+          <div><label for="clrTo">По</label><input type="date" id="clrTo"></div>
+          <button type="button" onclick="changeLogLoad_()">Показать</button>
+        </div>
+        <div id="clrList" style="font-size:12px;"></div>
+      </div></div></div>
     </div>
   </div>
 
@@ -425,7 +438,7 @@ IBAN / SWIFT
         <option value="Рабочий контракт">Рабочий контракт</option>
         <option value="Terminated">Terminated (Увольнение)</option>
       </select>
-      <div style="font-size:11px; color:#777; margin-top:-4px;">Список типов — на вкладке «Компании», блок «Должности / типы ставок».</div>
+      <div style="font-size:11px; color:#777; margin-top:-4px;">Список типов — на вкладке «SetUp», блок «Должности / типы ставок».</div>
       <label>Сумма ($)</label>
       <input type="number" id="rateAmount" placeholder="1000">
       <label>Дата начала</label>

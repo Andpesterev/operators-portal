@@ -11,13 +11,14 @@
  * saveRateType (RateTypes), createTimeOffRequest, cancelTimeOffRequest, finalizeTimeOffRequest (TimeOff).
  * Ошибка журнала никогда не мешает самому сохранению: она только попадает в журнал выполнения.
  * Правки прямо в Google Таблице журнал не видит.
- * Читает журнал карточка оператора в портале: getOperatorHistory.
+ * Читают журнал карточка оператора (getOperatorHistory) и отчёт на вкладке SetUp (getChangeLogReport).
  */
 
 const CHANGE_LOG_SHEET_ = 'Change_Log';
 const CHANGE_LOG_HEADER_ = ['LogID', 'CreatedAt', 'OperatorID', 'OperatorName', 'Category', 'Field', 'Date',
   'OldValue', 'NewValue', 'ChangedBy', 'Comment'];
 const CHANGE_LOG_MAX_ITEMS_ = 200;
+const CHANGE_LOG_REPORT_MAX_ITEMS_ = 1000;
 
 /** Поля профиля: ключ из формы, колонка в Operators (с 0), название. Порядок колонок — как в saveOperator. */
 const CHANGE_LOG_PROFILE_FIELDS_ = [
@@ -242,13 +243,31 @@ function changeLog_timeOff_(operatorId, days, oldStatus, newStatus, by) {
   }));
 }
 
-// ---------- Чтение для карточки оператора в портале ----------
+// ---------- Чтение для портала ----------
 
-/** Записи оператора, свежие сверху. Одинаковое изменение нескольких дней сразу = одна запись с датами. */
+/** История одного оператора для его карточки, свежие сверху. */
 function getOperatorHistory(operatorId) {
   portal_guard_();
+  const id = String(operatorId || '').trim();
+  return changeLog_read_(function (opId) { return opId === id; }, CHANGE_LOG_MAX_ITEMS_).items;
+}
+
+/** Все изменения за период, даты yyyy-MM-dd включительно: {items, truncated}. */
+function getChangeLogReport(from, to) {
+  portal_guard_();
+  const isDate = /^\d{4}-\d{2}-\d{2}$/;
+  if (!isDate.test(from) || !isDate.test(to)) throw new Error('Укажите обе даты.');
+  if (from > to) throw new Error('Дата «С» позже даты «По».');
+  return changeLog_read_(function (opId, day) { return day >= from && day <= to; }, CHANGE_LOG_REPORT_MAX_ITEMS_);
+}
+
+/**
+ * Записи, для которых match(operatorId, день изменения) = true, свежие сверху.
+ * Одинаковое изменение нескольких дней сразу = одна запись с датами.
+ */
+function changeLog_read_(match, maxItems) {
   const sheet = getSS().getSheetByName(CHANGE_LOG_SHEET_);
-  if (!sheet) return [];
+  if (!sheet) return { items: [], truncated: false };
   const data = sheet.getDataRange().getValues();
   const headers = data[0].map(function (h) { return String(h).trim(); });
   const col = {};
@@ -260,12 +279,16 @@ function getOperatorHistory(operatorId) {
 
   const items = [];
   const byKey = {};
+  let truncated = false;
   for (let i = data.length - 1; i >= 1; i--) {
     const r = data[i];
-    if (String(r[col.OperatorID] || '').trim() !== String(operatorId).trim()) continue;
+    const operatorId = String(r[col.OperatorID] || '').trim();
+    const createdAt = history_text_(r[col.CreatedAt], 'yyyy-MM-dd HH:mm:ss');
+    if (!match(operatorId, createdAt.slice(0, 10))) continue;
 
     const item = {
-      at: history_text_(r[col.CreatedAt], 'yyyy-MM-dd HH:mm').slice(0, 16),
+      at: createdAt.slice(0, 16),
+      operatorName: String(r[col.OperatorName]).trim() || operatorId,
       category: String(r[col.Category]),
       field: String(r[col.Field]),
       dates: [],
@@ -275,17 +298,17 @@ function getOperatorHistory(operatorId) {
       comment: String(r[col.Comment])
     };
     const date = history_text_(r[col.Date], 'yyyy-MM-dd');
-    const key = JSON.stringify([history_text_(r[col.CreatedAt], 'yyyy-MM-dd HH:mm:ss'), item]);
+    const key = JSON.stringify([createdAt, operatorId, item]);
     if (byKey[key]) {
       if (date) byKey[key].dates.unshift(date);
       continue;
     }
-    if (items.length >= CHANGE_LOG_MAX_ITEMS_) break;
+    if (items.length >= maxItems) { truncated = true; break; }
     if (date) item.dates.push(date);
     byKey[key] = item;
     items.push(item);
   }
-  return items;
+  return { items: items, truncated: truncated };
 }
 
 function history_text_(v, format) {
