@@ -45,6 +45,12 @@
 - Подпись действует 7 дней (Script Property `TRAINING_INITDATA_MAX_AGE_HOURS`), потом mini app нужно открыть заново.
 - Проверка: `node tools/test-miniapp-access.mjs` (вымышленные данные, без сети).
 
+## Команды бота (webhook)
+
+- Telegram присылает нажатия кнопок на `/exec?hook=СЕКРЕТ` рабочего @209. `BotWebhook.gs` сверяет секрет со Script Property `BOT_WEBHOOK_SECRET`; без него отказ. Отгул одобряет только `roleType` = `manager`.
+- Запускаются вручную в редакторе: `botWebhook_install` (создать секрет и обновить адрес, повторять безопасно) и `botWebhook_status` (когда принята последняя команда, ошибки; секрет не показывает).
+- Если сменить webhook вручную без `?hook=` или удалить `BOT_WEBHOOK_SECRET`, кнопки бота перестанут работать до нового запуска `botWebhook_install`.
+
 ## История изменений (Change_Log)
 
 - Лист **`Change_Log`** создаётся сам при первой записи, строки только добавляются. Видна в карточке оператора, блок «История изменений», и целиком в отчёте «Change Log Report» на вкладке «SetUp» (период, по умолчанию последние 7 дней, не больше 1000 записей). Отчёт показывает и ставки, и реквизиты, поэтому это отдельный раздел доступа `changelog`. Код: `ChangeLog.gs`.
@@ -84,6 +90,7 @@
 | `apps-script/PortalAuth.gs` | Apps Script, `PortalAuth` | новый (личные входы и разделы) |
 | `apps-script/PortalLogin.html` | Apps Script, HTML-файл `PortalLogin` | новый (окно входа, блок «Доступ в портал») |
 | `apps-script/MiniApp.gs` | Apps Script, `MiniApp` | новый (запросы mini app, проверка подписи Telegram) |
+| `apps-script/BotWebhook.gs` | Apps Script, `BotWebhook` | новый (проверка команд бота) |
 | `apps-script/Info.gs` | Apps Script, `Info` | новый (список документов для «ℹ️ Info») |
 | `cloudflare/help.html` | Cloudflare, вместе с `index.html` | новый (инструкция оператора, собирается из `docs/`) |
 | `apps-script/ManagerGuide.html` | Apps Script, HTML-файл `ManagerGuide` | новый (инструкция менеджера, собирается из `docs/`) |

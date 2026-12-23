@@ -64,6 +64,7 @@ export function makeServer() {
   const cache = new Map();
   const props = { SPREADSHEET_ID: 'x', TELEGRAM_BOT_TOKEN: BOT_TOKEN, WEB_APP_URL: 'https://app.example', ADMIN_PASSWORD: 'p' };
   const telegram = [];
+  const webhook = { url: 'https://script.google.com/macros/s/PROD/exec', max_connections: 40, pending_update_count: 0 };
   const page = { setTitle: () => page, addMetaTag: () => page, setXFrameOptionsMode: () => page, portalPage: true };
   const ctx = vm.createContext({
     console, Logger: { log() {} },
@@ -74,7 +75,10 @@ export function makeServer() {
     Session: { getScriptTimeZone: () => 'UTC' },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: text => ({ text, setMimeType() { return this; } }) },
     HtmlService: { XFrameOptionsMode: {}, createTemplateFromFile: () => ({ evaluate: () => page }) },
-    UrlFetchApp: { fetch(url, o) { telegram.push({ url, ...JSON.parse(o.payload) }); return { getContentText: () => '{"ok":true,"result":{"message_id":5}}' }; } },
+    UrlFetchApp: { fetch(url, o) { const body = JSON.parse(o.payload);
+      if (url.endsWith('/getWebhookInfo')) return { getContentText: () => JSON.stringify({ ok: true, result: webhook }) };
+      if (url.endsWith('/setWebhook')) { Object.assign(webhook, body); return { getContentText: () => '{"ok":true}' }; }
+      telegram.push({ ...body, url }); return { getContentText: () => '{"ok":true,"result":{"message_id":5}}' }; } },
     Utilities: {
       Charset: { UTF_8: 'utf8' }, getUuid: () => crypto.randomUUID(), sleep() {},
       newBlob: t => ({ getBytes: () => [...Buffer.from(t)] }),
@@ -90,8 +94,9 @@ export function makeServer() {
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.gs'));
   vm.runInContext(files.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'), ctx);
   return {
-    month, sheets, telegram,
-    post(body) { ctx.__e = { postData: { contents: JSON.stringify(body) } }; return JSON.parse(vm.runInContext('doPost(__e)', ctx).text); },
+    month, sheets, telegram, props, webhook,
+    run: name => vm.runInContext(`${name}()`, ctx),
+    post(body, parameter = {}) { ctx.__e = { parameter, postData: { contents: JSON.stringify(body) } }; return JSON.parse(vm.runInContext('doPost(__e)', ctx).text); },
     get(parameter) { ctx.__e = { parameter }; const r = vm.runInContext('doGet(__e)', ctx); return r.portalPage ? 'PORTAL_PAGE' : JSON.parse(r.text); }
   };
 }
@@ -161,9 +166,30 @@ function run() {
     const r = s.post({ action: 'app_getData', initData: boss, operatorId: '2' });
     assert.equal(r.operator.id, '2'); assert.equal(r.viewer.id, '9'); assert.equal(r.viewer.roleType, 'manager');
   });
-  test('кнопки бота в webhook работают', s => {
-    assert.equal(s.post({ update_id: 1, callback_query: { id: 'c', data: 'approve:REQ-B', message: { message_id: 3, chat: { id: 9009 }, text: 'x' } } }).ok, true);
+  const press = (action, from) => ({ update_id: 1, callback_query: { id: 'c', from, data: `${action}:REQ-B`, message: { message_id: 3, chat: { id: 9009 }, text: 'x' } } });
+  test('команда бота без верного секрета отклоняется', s => {
+    const before = JSON.stringify(s.sheets);
+    assert.equal(s.post(press('approve', { id: 9009 })).error, 'Forbidden'); // секрета ещё нет в настройках
+    s.run('botWebhook_install');
+    for (const p of [{}, { hook: '' }, { hook: 'guess' }, { hook: s.props.BOT_WEBHOOK_SECRET.slice(1) }]) {
+      for (const body of [press('approve', { id: 9009 }), { message: { text: 'hi' } }]) assert.equal(s.post(body, p).error, 'Forbidden');
+    }
+    assert.equal(JSON.stringify(s.sheets), before); assert.equal(s.telegram.length, 0);
+  });
+  test('с секретом отгул одобряет только менеджер', s => {
+    s.run('botWebhook_install');
+    const hook = new URL(s.webhook.url).searchParams.get('hook');
+    assert.ok(hook.length >= 64); assert.equal(s.webhook.max_connections, 40);
+    for (const from of [undefined, { id: 1001 }, { id: 5555, username: 'nobody' }]) {
+      s.post(press('approve', from), { hook });
+      assert.equal(s.sheets.TimeOff_Requests[1][7], 'Pending');
+    }
+    assert.equal(s.post(press('approve', { id: 9009 }), { hook }).ok, true);
     assert.equal(s.sheets.TimeOff_Requests[1][7], 'Approved');
+  });
+  test('повторная установка не меняет секрет', s => {
+    s.run('botWebhook_install'); const url = s.webhook.url;
+    s.run('botWebhook_install'); assert.equal(s.webhook.url, url);
   });
   console.log(`\nПройдено: ${n}`);
 }

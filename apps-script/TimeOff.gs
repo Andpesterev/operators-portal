@@ -15,6 +15,9 @@ function doPost(e) {
 
     // 1. Telegram Bot API Webhook (Tickets/News callbacks & replies first, then Time-Off)
     if (data.update_id !== undefined || data.callback_query || data.message) {
+      if (!botWebhook_isFromTelegram_(e)) {
+        return jsonResponse({ ok: false, error: 'Forbidden' });
+      }
       if (typeof handleTicketsTelegramUpdate === 'function' && handleTicketsTelegramUpdate(data)) {
         return jsonResponse({ ok: true });
       }
@@ -271,6 +274,10 @@ function handleTelegramWebhook(update) {
   const messageId = cq.message ? cq.message.message_id : null;
   const dataStr = String(cq.data || '');
 
+  if (!botWebhook_isManager_(cq.from)) {
+    answerCallbackQuery(cq.id, 'Only the manager can do this');
+    return;
+  }
   answerCallbackQuery(cq.id, 'Done');
 
   const parts = dataStr.split(':');
