@@ -1,15 +1,15 @@
 /**
  * Training module — manager dashboard data for the manager portal (Index.html → tab "Обучение").
- * Called from TrainingDashboard.html via google.script.run.training_getDashboard().
+ * Called from TrainingDashboard.html via portalRun().training_getDashboard().
  *
- * The manager portal is already behind ADMIN_PASSWORD in doGet; this function follows the same model
- * as the existing portal functions (getOperators, getCompanies, …) that the portal calls the same way.
+ * Like every portal function it starts with portal_guard_() and is reached only through portal_call (PortalAuth.gs).
  *
  * Rows = assignments from Training_Assignments (one row per operator + course).
  * Nobody appears in the dashboard until a manager assigns them a course in the "Доступ к курсам" block.
  */
 
 function training_getDashboard() {
+  portal_guard_();
   const ss = training_getSS_();
   const progressData = training_readSheet_(ss, TRAINING_SHEETS.PROGRESS);
   const resultsData = training_readSheet_(ss, TRAINING_SHEETS.QUIZ_RESULTS);

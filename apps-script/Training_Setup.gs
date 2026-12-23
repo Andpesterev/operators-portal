@@ -87,11 +87,11 @@ function training_checkSetup() {
 }
 
 function training_selfTest() {
+  portal_setSystemActor_();
   const fakeUser = { tgId: 'selftest', name: 'Self test', role: 'admin', source: 'test', operatorId: '' };
   const res = training_dispatch_('training_getMyCourse', {}, fakeUser);
   Logger.log(JSON.stringify(res, null, 2));
   const dash = training_getDashboard();
   Logger.log(JSON.stringify(dash.summary, null, 2));
   Logger.log('Dashboard people: ' + dash.people.length + ', lessons: ' + dash.lessons.length);
-  return res;
 }

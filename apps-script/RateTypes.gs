@@ -147,6 +147,7 @@ function countRateTypeUsage_() {
  * плюс типы, которые встречаются в данных, но отсутствуют в справочнике.
  */
 function getRateTypes() {
+  portal_guard_();
   ensureRateTypesSheet_();
   rateTypesCache_ = null;
   const list = readRateTypes_();
@@ -168,6 +169,7 @@ function getRateTypes() {
  * При переименовании все строки Operator_Rates со старым названием получают новое.
  */
 function saveRateType(payload) {
+  portal_guard_();
   try {
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -221,19 +223,27 @@ function renameRateTypeInRates_(fromName, toName) {
   const range = sheet.getRange(2, 5, last - 1, 1);
   const values = range.getValues();
   const key = String(fromName || '').trim().toLowerCase();
+  const opIds = sheet.getRange(2, 2, last - 1, 1).getValues();
+  const affected = {};
   let changed = 0;
   for (let i = 0; i < values.length; i++) {
     if (String(values[i][0] || '').trim().toLowerCase() === key) {
       values[i][0] = toName;
+      const opId = String(opIds[i][0] || '').trim();
+      if (opId) affected[opId] = true;
       changed++;
     }
   }
-  if (changed) range.setValues(values);
+  if (changed) {
+    range.setValues(values);
+    changeLog_rateTypeRenamed_(Object.keys(affected), fromName, toName);
+  }
   return changed;
 }
 
 /** Удаляет тип из справочника, только если он нигде не используется. */
 function deleteRateType(name) {
+  portal_guard_();
   try {
     const t = findRateType_(name);
     if (!t) return { success: false, error: 'Тип не найден.' };
@@ -249,9 +259,9 @@ function deleteRateType(name) {
 
 /** Запустить из редактора: показывает в журнале, сколько записей у каждого типа. */
 function rateTypes_report() {
+  portal_setSystemActor_();
   const r = getRateTypes();
   r.types.forEach(t => Logger.log(t.name + ' [' + t.kind + (t.active ? '' : ', скрыт') + ']: ' + t.usage));
   r.unknown.forEach(t => Logger.log('НЕТ В СПРАВОЧНИКЕ: ' + t.name + ': ' + t.usage));
   Logger.log('Пустой RateType: ' + r.emptyTypeRows);
-  return r;
 }

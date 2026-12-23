@@ -1,4 +1,5 @@
 function findOperatorByTelegram(tgId, tgUsername) {
+  portal_guard_();
   const operators = getOperators() || [];
 
   if (tgId) {
@@ -129,6 +130,7 @@ function getOperatorRequestsForMonth_(ss, operatorId, monthStr) {
 }
 
 function buildOperatorCalendar(operator, targetMonth) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName('Work_Logs');
   const opId = String(operator.id || '').trim();

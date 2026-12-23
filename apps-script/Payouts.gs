@@ -2,6 +2,7 @@
  * Удаление инвойса и связанных позиций из таблицы PayoutItems
  */
 function deletePayoutInvoice(payoutId) {
+  portal_guard_();
   let ss = SpreadsheetApp.getActiveSpreadsheet();
   
   // 1. Удаляем шапку инвойса из листа Payouts
@@ -43,6 +44,7 @@ function deletePayoutInvoice(payoutId) {
  * Выпуск инвойса для оператора или менеджера
  */
 function issueInvoice(payload) {
+  portal_guard_();
   let ss = SpreadsheetApp.getActiveSpreadsheet();
   
   let payoutsSheet = ss.getSheetByName("Payouts");
@@ -261,6 +263,7 @@ const props = PropertiesService.getScriptProperties();
  * Обновление даты оплаты инвойса
  */
 function updatePaymentDate(payoutId, newDate) {
+  portal_guard_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName("Payouts") || ss.getSheetByName("Invoices") || ss.getSheetByName("Выплаты");

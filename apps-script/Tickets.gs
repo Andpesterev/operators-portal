@@ -192,6 +192,7 @@ function buildNewsReplyMessageText_(params) {
  * payload: { tgId, tgUsername, title, body }
  */
 function createOperatorTicket(payload) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
 
   const tgId = String(payload.tgId || '').trim();
@@ -269,6 +270,7 @@ function createOperatorTicket(payload) {
  * payload: { operatorId, title, body, authorName? }
  */
 function createManagerTicket(payload) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
 
   const targetOpId = String(payload.operatorId || '').trim();
@@ -349,6 +351,7 @@ function createManagerTicket(payload) {
  * Only active operators (present in Rates and no Terminated rate) receive News.
  */
 function publishManagerNews(payload) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
 
   const title = String(payload.title || '').trim();
@@ -450,6 +453,7 @@ function publishManagerNews(payload) {
  * - Keeps a single active Telegram notification per item by replacing the previous one when applicable.
  */
 function replyToTicketOrNews(payload) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
 
   const itemId = String(payload.itemId || '').trim();
@@ -598,6 +602,7 @@ function replyToTicketOrNews(payload) {
  * 4. Closes a Ticket or confirms/closes a News item.
  */
 function closeTicketOrNews(payload) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
 
   const itemId = String(payload.itemId || '').trim();
@@ -671,6 +676,7 @@ function closeTicketOrNews(payload) {
  * For News items, also attaches groupRecipients (confirmed / pending + comments per recipient).
  */
 function getTicketById(itemId) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
   const targetId = String(itemId || '').trim();
   if (!targetId) return null;
@@ -707,6 +713,7 @@ function getTicketById(itemId) {
  * 6. Returns Tickets and News for a specific operator (for Mini App)
  */
 function getTicketsAndNewsForOperator(operatorId) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
   const targetOpId = String(operatorId || '').trim();
   if (!targetOpId) return { tickets: [], news: [] };
@@ -738,6 +745,7 @@ function getTicketsAndNewsForOperator(operatorId) {
  * 7. Returns all Tickets and News for Manager Dashboard
  */
 function getManagerTicketsDashboard(filters) {
+  portal_guard_();
   const { tnSheet, msgSheet } = ensureTicketsSheets_();
   const opts = filters || {};
   const statusFilter = String(opts.status || 'all').trim().toLowerCase();
@@ -772,6 +780,7 @@ function getManagerTicketsDashboard(filters) {
  * 8. Handles Telegram callback queries cleanly without spamming chat messages.
  */
 function handleTicketsTelegramUpdate(update) {
+  portal_guard_();
   if (update.callback_query) {
     const cq = update.callback_query;
     const dataStr = String(cq.data || '');
