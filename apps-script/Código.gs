@@ -183,6 +183,7 @@ function getIssuedInvoicesMap(month) {
 
     if (!payoutsSheet) return { lockedOperators: lockedOperators, lockedCompanies: lockedCompanies };
 
+    const tz = Session.getScriptTimeZone(); // один раз: в цикле по строкам это лишние обращения к серверу
     const payoutInfo = {};
     const payoutsData = payoutsSheet.getDataRange().getValues();
     for (let i = 1; i < payoutsData.length; i++) {
@@ -195,7 +196,7 @@ function getIssuedInvoicesMap(month) {
 
       let payoutMonth = '';
       if (rawMonth instanceof Date) {
-        payoutMonth = Utilities.formatDate(rawMonth, Session.getScriptTimeZone(), "yyyy-MM");
+        payoutMonth = Utilities.formatDate(rawMonth, tz, "yyyy-MM");
       } else {
         payoutMonth = String(rawMonth || '').trim().slice(0, 7);
       }
@@ -205,7 +206,7 @@ function getIssuedInvoicesMap(month) {
           payoutId: payoutId,
           payeeName: payeeName,
           month: payoutMonth,
-          paymentDate: paymentDate ? Utilities.formatDate(new Date(paymentDate), Session.getScriptTimeZone(), "yyyy-MM-dd") : '',
+          paymentDate: paymentDate ? Utilities.formatDate(new Date(paymentDate), tz, "yyyy-MM-dd") : '',
           fileUrl: fileUrl
         };
       }
@@ -222,7 +223,7 @@ function getIssuedInvoicesMap(month) {
         let itemMonth = '';
 
         if (rawMonth instanceof Date) {
-          itemMonth = Utilities.formatDate(rawMonth, Session.getScriptTimeZone(), "yyyy-MM");
+          itemMonth = Utilities.formatDate(rawMonth, tz, "yyyy-MM");
         } else {
           itemMonth = String(rawMonth || '').trim().slice(0, 7);
         }

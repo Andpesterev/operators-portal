@@ -1,10 +1,15 @@
 const SS_ID = '';
 const INVOICE_TEMPLATE_ID = 'УКАЖИТЕ_ЗДЕСЬ_ID_ШАБЛОНА_GOOGLE_DOC';
 
+let ssCache_ = null;
+
+/** Основная таблица. Открывается один раз за запуск: повторный openById заметно тормозит mini app. */
 function getSS() {
+  if (ssCache_) return ssCache_;
   const props = PropertiesService.getScriptProperties();
   const id = (props.getProperty('SPREADSHEET_ID') || SS_ID || '').trim();
-  return SpreadsheetApp.openById(id);
+  ssCache_ = SpreadsheetApp.openById(id);
+  return ssCache_;
 }
 
 function normalizeMonth(monthStr) {

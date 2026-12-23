@@ -142,8 +142,7 @@ function buildOperatorCalendar(operator, targetMonth) {
       data.shift();
       data.forEach(r => {
         const rOpId = String(r[1] || '').trim();
-        const rMonth = normalizeMonth(r[2]);
-        if (rOpId === opId && rMonth === targetMonth) {
+        if (rOpId === opId && normalizeMonth(r[2]) === targetMonth) {
           let rawDate = r[3];
           let dateStr = '';
           if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {

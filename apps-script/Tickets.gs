@@ -718,15 +718,19 @@ function getTicketsAndNewsForOperator(operatorId) {
   const targetOpId = String(operatorId || '').trim();
   if (!targetOpId) return { tickets: [], news: [] };
 
-  const messagesByItem = getAllMessagesGrouped_(msgSheet);
-  const data = tnSheet.getDataRange().getValues();
+  const rows = tnSheet.getDataRange().getValues().slice(1)
+    .filter(r => String(r[6] || '').trim() === targetOpId);
+  if (!rows.length) return { tickets: [], news: [] };
+
+  // Сообщения разбираем только для записей этого оператора, а не для всей таблицы
+  const ownIds = {};
+  rows.forEach(r => { ownIds[String(r[0] || '').trim()] = true; });
+  const messagesByItem = getAllMessagesGrouped_(msgSheet, ownIds);
   const tickets = [];
   const news = [];
 
-  for (let i = 1; i < data.length; i++) {
-    const r = data[i];
-    if (String(r[6] || '').trim() !== targetOpId) continue;
-
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
     const item = mapTicketNewsRow_(r, messagesByItem);
     if (item.type === 'news') {
       news.push(item);
@@ -794,13 +798,14 @@ function handleTicketsTelegramUpdate(update) {
 
 /* ================= Internal Helpers ================= */
 
-function getAllMessagesGrouped_(msgSheet) {
+/** onlyIds (необязательно): объект { itemId: true }, чьи сообщения нужны. */
+function getAllMessagesGrouped_(msgSheet, onlyIds) {
   const map = {};
   const data = msgSheet.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) {
     const r = data[i];
     const itemId = String(r[1] || '').trim();
-    if (!itemId) continue;
+    if (!itemId || (onlyIds && !onlyIds[itemId])) continue;
     if (!map[itemId]) map[itemId] = [];
     map[itemId].push({
       messageId: String(r[0] || '').trim(),
@@ -836,9 +841,12 @@ function mapTicketNewsRow_(r, messagesByItem) {
   };
 }
 
+let ticketsTz_ = '';
+
 function formatDateTimeCell_(val) {
   if (val instanceof Date && !isNaN(val.getTime())) {
-    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+    if (!ticketsTz_) ticketsTz_ = Session.getScriptTimeZone();
+    return Utilities.formatDate(val, ticketsTz_, 'yyyy-MM-dd HH:mm:ss');
   }
   return String(val || '').trim();
 }

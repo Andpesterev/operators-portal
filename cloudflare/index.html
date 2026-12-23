@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Operator Portal</title>
+  <link rel="preconnect" href="https://script.google.com" />
+  <link rel="preconnect" href="https://script.googleusercontent.com" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     body {
@@ -202,6 +204,16 @@
       border-color: #ffb74d;
       color: #e65100;
       font-weight: 600;
+    }
+    .cal-cell.loading {
+      color: #aab1ba;
+      cursor: default;
+    }
+    .load-note {
+      min-height: 15px;
+      margin-top: 6px;
+      font-size: 11px;
+      color: #777;
     }
     .cal-cell.picked-for-request {
       outline: 2.5px solid #4A52F6;
@@ -440,6 +452,7 @@
             <span id="calendarTitle">Calendar</span>
             <input type="month" id="monthPicker" style="width:auto; margin:0; padding:6px 8px; font-size:12px;" onchange="reloadCalendar()" />
           </h2>
+          <div class="load-note" id="loadNote"></div>
           <div class="earnings-box" id="earningsSummary" style="display:none;"></div>
           <div style="font-size: 11px; color: #666; margin-top: 6px;">
             Tap days to request time off, or tap a pending day (⏳) to view or cancel it.
@@ -526,7 +539,7 @@
       <div class="view" id="view-3">
         <div class="card">
           <h2>Operator Profile</h2>
-          <div id="profileContainer"></div>
+          <div id="profileContainer">Loading...</div>
         </div>
       </div>
     </div>
@@ -582,9 +595,14 @@
     let activeDetailItemId = null;
     let feedPollTimer = null;
 
+    let loadedMonth = '';          // месяц, который сейчас показан с данными ('' = данных ещё нет)
+    let loadSeq = 0;               // номер последнего запроса: ответы на более старые не показываем
+    let loadsInFlight = 0;
+    let pollAgain = false;
+
     window.onload = function() {
-      const nowMonth = new Date().toISOString().slice(0, 7);
-      document.getElementById('monthPicker').value = nowMonth;
+      document.getElementById('monthPicker').value = new Date().toISOString().slice(0, 7);
+      document.getElementById('mainApp').style.display = 'block';
       reloadCalendar();
       startAutoRefreshFeed();
     };
@@ -594,57 +612,186 @@
       document.querySelectorAll('.view').forEach((el, i) => el.classList.toggle('active', i === idx));
     }
 
-    function reloadCalendar() {
-      const month = document.getElementById('monthPicker').value || new Date().toISOString().slice(0, 7);
-      if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) {
-        showDenied('API_URL is not configured in index.html');
-        return;
-      }
+    /* ================= Saved copy of the last answer =================
+       Каждый переход в Training / Info открывает отдельную страницу, и при возврате главный экран
+       стартует с нуля. Поэтому последний ответ сервера хранится на телефоне: календарь виден сразу,
+       а свежие данные подгружаются в фоне. Копия своя у каждого Telegram ID; чужой календарь
+       (operatorId в адресе, его открывает менеджер) хранится только до закрытия mini app. */
 
+    const HOME_CACHE_PREFIX = 'operatorHome.v1:';
+    const HOME_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+    const HOME_CACHE_MAX_MONTHS = 3;
+
+    function homeCacheKey() {
+      const who = tgId || tgUsername;
+      return (who || targetOperatorId) ? `${HOME_CACHE_PREFIX}${who}:${targetOperatorId}` : '';
+    }
+
+    function homeCacheStore() {
+      return targetOperatorId ? window.sessionStorage : window.localStorage;
+    }
+
+    function readHomeCache() {
+      try {
+        const key = homeCacheKey();
+        const saved = key ? JSON.parse(homeCacheStore().getItem(key) || 'null') : null;
+        if (!saved || !saved.months || !(Date.now() - saved.savedAt < HOME_CACHE_MAX_AGE_MS)) return null;
+        return saved;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeHomeCache(month, data) {
+      try {
+        const key = homeCacheKey();
+        if (!key) return;
+        const months = (readHomeCache() || { months: {} }).months;
+        delete months[month]; // чтобы свежий месяц оказался последним
+        months[month] = { calendar: data.calendar, earnings: data.earnings || null };
+        Object.keys(months).slice(0, -HOME_CACHE_MAX_MONTHS).forEach(m => delete months[m]);
+        const { calendar, earnings, ...common } = data;
+        homeCacheStore().setItem(key, JSON.stringify({ savedAt: Date.now(), common: common, months: months }));
+      } catch (e) { /* нет места или хранилище закрыто: работаем без копии */ }
+    }
+
+    function clearHomeCache() {
+      try { homeCacheStore().removeItem(homeCacheKey()); } catch (e) { /* ignore */ }
+    }
+
+    /* ================= Loading ================= */
+
+    function selectedMonth() {
+      return document.getElementById('monthPicker').value || new Date().toISOString().slice(0, 7);
+    }
+
+    function fetchPortalData(month) {
       const query = new URLSearchParams({
         tgId: tgId,
         tgUsername: tgUsername,
         operatorId: targetOperatorId,
         month: month
       });
+      return fetch(`${API_URL}?${query.toString()}`).then(r => r.json());
+    }
 
-      fetch(`${API_URL}?${query.toString()}`)
-        .then(r => r.json())
+    function setLoadNote(html) {
+      document.getElementById('loadNote').innerHTML = html;
+    }
+
+    function loadFinished() {
+      loadsInFlight--;
+      if (pollAgain && !loadsInFlight) {
+        pollAgain = false;
+        pollTicketsAndNewsSilent();
+      }
+    }
+
+    function reloadCalendar() {
+      if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) {
+        showDenied('API_URL is not configured in index.html');
+        return;
+      }
+
+      const month = selectedMonth();
+      if (loadedMonth !== month) {
+        const saved = readHomeCache();
+        if (saved && saved.months[month]) {
+          showPortalData(month, { ...saved.common, ...saved.months[month] });
+        } else {
+          loadedMonth = '';
+          renderCalendarPlaceholder(month);
+        }
+      }
+      loadPortalData(month);
+    }
+
+    function loadPortalData(month) {
+      const seq = ++loadSeq;
+      loadsInFlight++;
+      setLoadNote(loadedMonth ? 'Updating...' : 'Loading...');
+
+      return fetchPortalData(month)
         .then(data => {
+          if (seq !== loadSeq) return; // уже выбран другой месяц или ушёл более новый запрос
           if (!data || !data.authorized) {
+            clearHomeCache();
             showDenied((data && data.error) || 'User not found in operators list');
             return;
           }
           document.getElementById('accessDeniedCard').style.display = 'none';
           document.getElementById('mainApp').style.display = 'block';
-
-          currentCalendarData = data.calendar;
-          currentOperatorData = data.operator;
-          currentEarningsData = data.earnings || null;
-          currentTickets = Array.isArray(data.tickets) ? data.tickets : [];
-          currentNews = Array.isArray(data.news) ? data.news : [];
-
-          updateTabBadges();
-          renderProfile(data.operator);
-          renderUnifiedCalendar(data.calendar, data.operator, currentEarningsData);
-          renderTicketsList();
-          renderNewsList();
-
-          if (deepLinkTicketId) {
-            const idToOpen = deepLinkTicketId;
-            deepLinkTicketId = '';
-            openItemDetail(idToOpen);
-          } else if (activeDetailItemId) {
-            if (findItemById(activeDetailItemId)) {
-              renderItemDetailModal();
-            } else {
-              fetchAndOpenExternalItem(activeDetailItemId);
-            }
-          }
+          setLoadNote('');
+          writeHomeCache(month, data);
+          showPortalData(month, data);
         })
         .catch(err => {
-          showDenied('Failed to load data: ' + err.message);
-        });
+          if (seq !== loadSeq) return;
+          if (loadedMonth || currentOperatorData) {
+            setLoadNote('<span class="err-text">Could not update the data. Check your connection.</span>');
+          } else {
+            showDenied('Failed to load data: ' + err.message);
+          }
+        })
+        .finally(loadFinished);
+    }
+
+    /** Показывает ответ сервера или сохранённую копию. Перерисовывает только то, что изменилось. */
+    function showPortalData(month, data) {
+      const nextTickets = Array.isArray(data.tickets) ? data.tickets : [];
+      const nextNews = Array.isArray(data.news) ? data.news : [];
+      const firstShow = !currentOperatorData;
+      const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+
+      const calendarChanged = loadedMonth !== month
+        || !same(currentCalendarData, data.calendar)
+        || !same(currentEarningsData, data.earnings)
+        || !same(currentOperatorData, data.operator);
+      const feedChanged = firstShow
+        || getFeedSignature(currentTickets, currentNews) !== getFeedSignature(nextTickets, nextNews);
+
+      loadedMonth = month;
+      currentCalendarData = data.calendar;
+      currentOperatorData = data.operator;
+      currentEarningsData = data.earnings || null;
+
+      if (calendarChanged) {
+        renderProfile(data.operator);
+        renderUnifiedCalendar(data.calendar, data.operator, currentEarningsData);
+      }
+
+      if (feedChanged) {
+        currentTickets = nextTickets;
+        currentNews = nextNews;
+        updateTabBadges();
+        renderTicketsList();
+        renderNewsList();
+
+        const msgEl = document.getElementById('ticketActionMsg');
+        if (msgEl && msgEl.textContent.includes('Saving')) {
+          msgEl.innerHTML = '<span class="ok-text">Ticket saved.</span>';
+          setTimeout(() => { msgEl.textContent = ''; }, 2500);
+        }
+      }
+
+      if (deepLinkTicketId) {
+        const idToOpen = deepLinkTicketId;
+        deepLinkTicketId = '';
+        openItemDetail(idToOpen);
+      } else if (feedChanged && activeDetailItemId && !isUserTypingInInput() && findItemById(activeDetailItemId)) {
+        renderItemDetailModal();
+      }
+    }
+
+    /** Сетка месяца без часов, пока данных ещё нет. */
+    function renderCalendarPlaceholder(month) {
+      const parts = month.split('-').map(Number);
+      const count = new Date(parts[0], parts[1], 0).getDate();
+      const days = [];
+      for (let d = 1; d <= count; d++) {
+        days.push({ date: `${month}-${String(d).padStart(2, '0')}`, day: d, placeholder: true });
+      }
+      renderUnifiedCalendar({ days: days, requests: [] }, currentOperatorData, null);
     }
 
     function getFeedSignature(tickets, news) {
@@ -661,61 +808,32 @@
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     }
 
-    function pollTicketsAndNewsSilent() {
+    /** afterSend: опрос после отправки сообщения; если запрос уже идёт, повторим сразу после него. */
+    function pollTicketsAndNewsSilent(afterSend) {
       if (document.visibilityState === 'hidden') return;
       if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) return;
       if (!tgId && !tgUsername && !targetOperatorId) return;
+      if (loadsInFlight) { // второй одновременный запрос только замедлит первый
+        if (afterSend === true) pollAgain = true;
+        return;
+      }
+      if (!loadedMonth) { // прошлая загрузка не удалась
+        reloadCalendar();
+        return;
+      }
 
-      const month = document.getElementById('monthPicker').value || new Date().toISOString().slice(0, 7);
-      const query = new URLSearchParams({
-        tgId: tgId,
-        tgUsername: tgUsername,
-        operatorId: targetOperatorId,
-        month: month
-      });
-
-      fetch(`${API_URL}?${query.toString()}`)
-        .then(r => r.json())
+      const month = loadedMonth;
+      const seq = ++loadSeq;
+      loadsInFlight++;
+      fetchPortalData(month)
         .then(data => {
-          if (!data || !data.authorized) return;
-
-          const nextTickets = Array.isArray(data.tickets) ? data.tickets : [];
-          const nextNews = Array.isArray(data.news) ? data.news : [];
-          const prevSig = getFeedSignature(currentTickets, currentNews);
-          const nextSig = getFeedSignature(nextTickets, nextNews);
-
-          const prevEarningsSig = JSON.stringify(currentEarningsData || null);
-          const nextEarningsSig = JSON.stringify(data.earnings || null);
-
-          currentCalendarData = data.calendar || currentCalendarData;
-          currentOperatorData = data.operator || currentOperatorData;
-          currentEarningsData = data.earnings || currentEarningsData;
-
-          if (prevEarningsSig !== nextEarningsSig && currentCalendarData) {
-            renderEarningsBox(currentEarningsData);
-          }
-
-          if (prevSig !== nextSig) {
-            currentTickets = nextTickets;
-            currentNews = nextNews;
-            updateTabBadges();
-            renderTicketsList();
-            renderNewsList();
-
-            const msgEl = document.getElementById('ticketActionMsg');
-            if (msgEl && msgEl.textContent.includes('Saving')) {
-              msgEl.innerHTML = '<span class="ok-text">Ticket saved.</span>';
-              setTimeout(() => { if (msgEl) msgEl.textContent = ''; }, 2500);
-            }
-
-            if (activeDetailItemId && !isUserTypingInInput()) {
-              if (findItemById(activeDetailItemId)) {
-                renderItemDetailModal();
-              }
-            }
-          }
+          if (seq !== loadSeq || !data || !data.authorized) return;
+          setLoadNote('');
+          writeHomeCache(month, data);
+          showPortalData(month, data);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(loadFinished);
     }
 
     function startAutoRefreshFeed() {
@@ -878,6 +996,12 @@
 
       days.forEach(item => {
         const cell = document.createElement('div');
+        if (item.placeholder) {
+          cell.className = 'cal-cell loading';
+          cell.innerHTML = `<div>${item.day}</div><div style="font-size:10px;">&nbsp;</div>`;
+          grid.appendChild(cell);
+          return;
+        }
         const hClass = item.hours === 8 ? 'hours-8' : (item.hours === 0 ? 'hours-0' : 'hours-other');
         cell.className = `cal-cell ${hClass}`;
 
@@ -1102,9 +1226,9 @@
           updateTabBadges();
           renderTicketsList();
 
-          setTimeout(() => pollTicketsAndNewsSilent(), 1500);
-          setTimeout(() => pollTicketsAndNewsSilent(), 3500);
-          setTimeout(() => pollTicketsAndNewsSilent(), 6500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
         })
         .catch(err => {
           btn.disabled = false;
@@ -1396,9 +1520,9 @@
         closeAfter: Boolean(closeAfter)
       })
         .then(() => {
-          setTimeout(() => pollTicketsAndNewsSilent(), 1500);
-          setTimeout(() => pollTicketsAndNewsSilent(), 3500);
-          setTimeout(() => pollTicketsAndNewsSilent(), 6500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
         })
         .catch(err => alert('Error: ' + err.message));
     }
@@ -1426,9 +1550,9 @@
           closeAfter: true
         })
           .then(() => {
-            setTimeout(() => pollTicketsAndNewsSilent(), 1500);
-            setTimeout(() => pollTicketsAndNewsSilent(), 3500);
-            setTimeout(() => pollTicketsAndNewsSilent(), 6500);
+            setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
+            setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
+            setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
           })
           .catch(err => alert('Error: ' + err.message));
         return;
@@ -1451,9 +1575,9 @@
         actorName: actorName
       })
         .then(() => {
-          setTimeout(() => pollTicketsAndNewsSilent(), 1500);
-          setTimeout(() => pollTicketsAndNewsSilent(), 3500);
-          setTimeout(() => pollTicketsAndNewsSilent(), 6500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 1500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 3500);
+          setTimeout(() => pollTicketsAndNewsSilent(true), 6500);
         })
         .catch(err => alert('Error: ' + err.message));
     }
@@ -1490,6 +1614,10 @@
       const app = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       const initData = app ? (app.initData || '') : '';
       if (!link || !initData) return;
+      // Ссылка видна сразу, если курсы были в прошлый раз; ответ сервера её подтвердит или спрячет.
+      const user = app.initDataUnsafe && app.initDataUnsafe.user;
+      const cacheKey = 'operatorHasTraining.v1:' + (user && user.id ? user.id : '');
+      try { if (localStorage.getItem(cacheKey) === '1') link.style.display = 'block'; } catch (e) { /* ignore */ }
       fetch(TRAINING_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1497,9 +1625,12 @@
       })
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (d && d.ok && d.course && d.course.courses && d.course.courses.length) link.style.display = 'block';
+          if (!d || !d.ok) return;
+          const has = Boolean(d.course && d.course.courses && d.course.courses.length);
+          link.style.display = has ? 'block' : 'none';
+          try { if (has) localStorage.setItem(cacheKey, '1'); else localStorage.removeItem(cacheKey); } catch (e) { /* ignore */ }
         })
-        .catch(function () { /* keep the link hidden */ });
+        .catch(function () { /* keep the link as it is */ });
     })();
   </script>
 </body>
