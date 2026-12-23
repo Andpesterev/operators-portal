@@ -6,7 +6,8 @@
 
 - `apps-script/` — полный код проекта Apps Script (все `.gs` и `.html`, плюс `appsscript.json`). `cloudflare/` — файлы mini app.
 - На Маке Андрея папка `Documents/Personal Work/Val_Operators/operators_portal`: `apps-script/*.js` — живая копия для `clasp` (те же файлы, расширение `.js`), `wrangler` — для Cloudflare. Перед каждой заливкой делается бэкап в `backups/apps-script-ДАТА`.
-- Развёртывания: **@209 «MiniApp with passwd»** — рабочее (портал, mini app, webhook бота); **@211 «MiniAppWithTraining»** — тестовое. @209/@211 — это названия развёртываний, номер версии у них свой (с 23.12 обе на версии **217**).
+- Развёртывания: **@209 «MiniApp with passwd»** — рабочее (портал, mini app, webhook бота); **@211 «MiniAppWithTraining»** — тестовое. @209/@211 — это названия развёртываний, номер версии у них свой (с 23.12 обе на версии **218**).
+- Тестовый mini app: отдельный воркер `operator-portal-app-test`, те же файлы с адресом @211. В Telegram его открывает только кнопка нашего бота. Данные пишет в настоящую таблицу.
 - Порядок: `clasp push` в HEAD → проверка портала через `/dev` → после «да» Андрея одна новая версия и переключение @209 и @211 на неё. Новых развёртываний не создаём, версии экономим (лимит 200). Откат — переключить обратно на прошлую версию.
 - Каждое изменение записывается в CHANGELOG с перечнем файлов.
 
@@ -35,6 +36,20 @@
 - Код: `PortalAuth.gs` (сервер), `PortalLogin.html` (окно входа и блок доступа). Браузер вызывает сервер только через `portalRun()` → `portal_call`.
 - **Новая функция для портала:** первая строка `portal_guard_();`, затем добавить её в нужный раздел `portal_actions_()`. Функцию без `_` в конце и без `portal_guard_()` может вызвать любой, кто открыл страницу входа.
 - Script Property `PORTAL_SESSION_SECRET` создаётся сама. Если её удалить, все личные пароли придётся выдать заново.
+
+## Доступ в mini app
+
+- Все запросы mini app идут через `doPost` с полем `initData` (подпись Telegram). `MiniApp.gs` проверяет подпись и находит человека по столбцу Telegram в `Operators` (числовой ID или @username). `doGet` данных операторов не отдаёт.
+- Оператор работает только со своими данными, `roleType` = `manager` видит любого оператора. ID, имени и роли, присланным страницей, верить нельзя.
+- **Новое действие mini app:** добавить в `miniApp_actions_()`, человека брать из `viewer`.
+- Подпись действует 7 дней (Script Property `TRAINING_INITDATA_MAX_AGE_HOURS`), потом mini app нужно открыть заново.
+- Проверка: `node tools/test-miniapp-access.mjs` (вымышленные данные, без сети).
+
+## Команды бота (webhook)
+
+- Telegram присылает нажатия кнопок на `/exec?hook=СЕКРЕТ` рабочего @209. `BotWebhook.gs` сверяет секрет со Script Property `BOT_WEBHOOK_SECRET`; без него отказ. Отгул одобряет только `roleType` = `manager`.
+- Запускаются вручную в редакторе: `botWebhook_install` (создать секрет и обновить адрес, повторять безопасно) и `botWebhook_status` (когда принята последняя команда, ошибки; секрет не показывает).
+- Если сменить webhook вручную без `?hook=` или удалить `BOT_WEBHOOK_SECRET`, кнопки бота перестанут работать до нового запуска `botWebhook_install`.
 
 ## История изменений (Change_Log)
 
@@ -74,6 +89,8 @@
 | `apps-script/ChangeLog.gs` | Apps Script, `ChangeLog` | новый (история изменений оператора) |
 | `apps-script/PortalAuth.gs` | Apps Script, `PortalAuth` | новый (личные входы и разделы) |
 | `apps-script/PortalLogin.html` | Apps Script, HTML-файл `PortalLogin` | новый (окно входа, блок «Доступ в портал») |
+| `apps-script/MiniApp.gs` | Apps Script, `MiniApp` | новый (запросы mini app, проверка подписи Telegram) |
+| `apps-script/BotWebhook.gs` | Apps Script, `BotWebhook` | новый (проверка команд бота) |
 | `apps-script/Info.gs` | Apps Script, `Info` | новый (список документов для «ℹ️ Info») |
 | `cloudflare/help.html` | Cloudflare, вместе с `index.html` | новый (инструкция оператора, собирается из `docs/`) |
 | `apps-script/ManagerGuide.html` | Apps Script, HTML-файл `ManagerGuide` | новый (инструкция менеджера, собирается из `docs/`) |

@@ -1,66 +1,11 @@
 function doGet(e) {
-  portal_setSystemActor_(); // ветка mini app; данные портала здесь не отдаются
+  portal_setSystemActor_(); // данные операторов здесь не отдаются
   const params = (e && e.parameter) || {};
-  const action = String(params.action || '').trim();
-  const tgId = String(params.tgId || '').trim();
-  const tgUsername = String(params.tgUsername || '').replace(/^@/, '').trim().toLowerCase();
-  const paramOpId = (e && e.parameter && e.parameter.operatorId)
-    ? String(e.parameter.operatorId).trim()
-    : '';
   const ticketId = String(params.ticketId || params.id || '').trim();
 
-  if (action === 'getTicket' && ticketId) {
-    try {
-      const item = (typeof getTicketById === 'function') ? getTicketById(ticketId) : null;
-      return jsonResponse({ item: item || null });
-    } catch (err) {
-      return jsonResponse({ item: null, error: err.message });
-    }
-  }
-
-  let operator = null;
-  if (paramOpId && typeof findOperatorById_ === 'function') {
-    operator = findOperatorById_(paramOpId);
-  }
-  if (!operator) {
-    operator = findOperatorByTelegram(tgId, tgUsername);
-  }
-
-  if (operator) {
-    try {
-      const month = normalizeMonth(
-        params.month || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM')
-      );
-
-      const calendar = buildOperatorCalendar(operator, month);
-      const earnings = calculateOperatorMonthEarnings_(operator, month, calendar);
-      const opId = String(operator.id || '').trim();
-      const feed = (typeof getTicketsAndNewsForOperator === 'function')
-        ? getTicketsAndNewsForOperator(opId)
-        : { tickets: [], news: [] };
-
-      return jsonResponse({
-        authorized: true,
-        operator: sanitizeOperatorProfile(operator),
-        calendar: calendar,
-        earnings: earnings,
-        tickets: feed.tickets || [],
-        news: feed.news || []
-      });
-    } catch (err) {
-      return jsonResponse({
-        authorized: false,
-        error: err.message
-      });
-    }
-  }
-
-  if (tgId || tgUsername) {
-    return jsonResponse({
-      authorized: false,
-      tgId: tgId,
-      error: 'User not found in operators list'
-    });
+  // Раньше mini app брал данные отсюда по tgId/operatorId без проверки. Теперь только doPost с подписью (MiniApp.gs).
+  if (params.action || params.tgId || params.tgUsername || params.operatorId) {
+    return jsonResponse({ ok: false, authorized: false, item: null, error: 'Please close and reopen the app from the Telegram bot.' });
   }
 
   // Страница портала сама по себе данных не содержит: их отдаёт portal_call после входа (PortalAuth.gs).
