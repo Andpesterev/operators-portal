@@ -101,11 +101,12 @@
   </style>
 </head>
 <body>
+  <div id="portalUserBar"><span id="portalUserName"></span><a onclick="portalLogout_()">Выйти</a></div>
 
   <div class="tabs">
     <div class="tab active" onclick="switchTab(0)">⏱️ Учет</div>
     <div class="tab" onclick="switchTab(1)">👥 Команда</div>
-    <div class="tab" onclick="switchTab(2)">🏢 Компании</div>
+    <div class="tab" onclick="switchTab(2)">⚙️ SetUp</div>
     <div class="tab" id="tabTicketsNews" onclick="switchTab(3)">🎫 Тикеты</div>
     <div class="tab" onclick="switchTab(4); training_loadDashboard();">🎓 Обучение</div>
     <div class="tab" onclick="switchTab(5)">❓ Помощь</div>
@@ -186,24 +187,54 @@
   </div>
 
   <div class="view" id="view-2">
-    <div class="card">
-      <h2>
-        Компании для инвойсов
-        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openCompModal()">+ Добавить</button>
-      </h2>
-      <div id="companiesList">
-        <div style="font-size:12px; color:#777;">Загрузка компаний...</div>
-      </div>
+    <div class="card setup-sec" id="setupCompanies">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">🏢 Компании</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <button type="button" class="setup-add" onclick="openCompModal()">+ Добавить</button>
+        <div id="companiesList">
+          <div style="font-size:12px; color:#777;">Загрузка компаний...</div>
+        </div>
+      </div></div></div>
     </div>
-    <div class="card">
-      <h2>
-        Должности / типы ставок
-        <button style="width: auto; padding: 6px 12px; margin:0; font-size: 12px;" onclick="openRateTypeModal()">+ Добавить</button>
-      </h2>
-      <div style="font-size:11px; color:#777; margin-bottom:8px;">Перевод на другую должность — новая ставка с этим типом и датой начала. Вид определяет логику: «Рабочий» — обычная оплата, «Тренинг» — метка «Тр» в календаре, «Увольнение» — оператор становится неактивным.</div>
-      <div id="rateTypesList">
-        <div style="font-size:12px; color:#777;">Загрузка...</div>
-      </div>
+    <div class="card setup-sec" id="setupPositions">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">💼 Должности / типы ставок</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <button type="button" class="setup-add" onclick="openRateTypeModal()">+ Добавить</button>
+        <div style="font-size:11px; color:#777; margin-bottom:8px;">Перевод на другую должность — новая ставка с этим типом и датой начала. Вид определяет логику: «Рабочий» — обычная оплата, «Тренинг» — метка «Тр» в календаре, «Увольнение» — оператор становится неактивным.</div>
+        <div id="rateTypesList">
+          <div style="font-size:12px; color:#777;">Загрузка...</div>
+        </div>
+      </div></div></div>
+    </div>
+    <div class="card setup-sec" id="portalUsersCard">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">🔑 Доступ в портал</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <div id="puList" style="font-size:12px; color:#777;">Загрузка...</div>
+        <div id="puNew">
+          <label>Оператор</label>
+          <select id="puOperator" onfocus="portalFillOperators_()"><option value="">-- Выберите оператора --</option></select>
+          <label>Логин (латиницей)</label>
+          <input type="text" id="puLogin" placeholder="anna.k" autocomplete="off" autocapitalize="none">
+        </div>
+        <label id="puAccessTitle">Доступ</label>
+        <div class="lang-checks" id="puAccess" style="flex-wrap: wrap;"></div>
+        <button type="button" id="puSave" onclick="portalSaveUser_()">Выдать вход</button>
+        <button type="button" id="puCancel" class="ghost" style="display:none;" onclick="portalEditAccess_()">Отмена</button>
+        <div id="puMsg" style="font-size:12px; color:#c62828; margin-top:6px;"></div>
+        <div id="puPass" class="pu-pass" style="display:none;"></div>
+        <div id="puPassHint" style="display:none; font-size:11px; color:#777; margin-top:4px;">Скопируйте и передайте лично: пароль показывается один раз.</div>
+      </div></div></div>
+    </div>
+    <div class="card setup-sec" id="setupChangeLog">
+      <button type="button" class="setup-head" aria-expanded="false" onclick="setupToggle_(this)">📋 Change Log Report</button>
+      <div class="setup-body"><div><div class="setup-in">
+        <div class="clr-period">
+          <div><label for="clrFrom">С</label><input type="date" id="clrFrom"></div>
+          <div><label for="clrTo">По</label><input type="date" id="clrTo"></div>
+          <button type="button" onclick="changeLogLoad_()">Показать</button>
+        </div>
+        <div id="clrList" style="font-size:12px;"></div>
+      </div></div></div>
     </div>
   </div>
 
@@ -386,6 +417,11 @@ IBAN / SWIFT
         <div id="operatorFilesList" style="margin-top: 8px; font-size: 12px; color: #555;">Сначала сохраните оператора</div>
       </div>
 
+      <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
+        <label>История изменений</label>
+        <div id="operatorHistoryList" style="margin-top: 8px; font-size: 12px; color: #555; max-height: 260px; overflow-y: auto;"></div>
+      </div>
+
       <button class="secondary" onclick="submitOperator()" style="margin-top: 15px;">Сохранить профиль</button>
       <button style="background: #ccc; margin-top: 8px;" onclick="closeOpModal()">Закрыть</button>
     </div>
@@ -402,7 +438,7 @@ IBAN / SWIFT
         <option value="Рабочий контракт">Рабочий контракт</option>
         <option value="Terminated">Terminated (Увольнение)</option>
       </select>
-      <div style="font-size:11px; color:#777; margin-top:-4px;">Список типов — на вкладке «Компании», блок «Должности / типы ставок».</div>
+      <div style="font-size:11px; color:#777; margin-top:-4px;">Список типов — на вкладке «SetUp», блок «Должности / типы ставок».</div>
       <label>Сумма ($)</label>
       <input type="number" id="rateAmount" placeholder="1000">
       <label>Дата начала</label>
@@ -493,17 +529,23 @@ IBAN / SWIFT
     let deepLinkTicketHandled = false;
 
     window.onload = function() {
+      portalInit_('<?= bootToken ?>', '<?= loginError ?>');
+    };
+
+    // Вызывается после входа (PortalLogin.html)
+    function startPortal_() {
       loadRateTypes_();
       loadCompaniesDataAndInit();
+      if (!portalCan_('tickets')) return;
       loadManagerTicketsDashboard();
       if (INITIAL_TICKET_ID && !deepLinkTicketHandled) {
         deepLinkTicketHandled = true;
         openTicketDetailModal(INITIAL_TICKET_ID);
       }
-    };
+    }
 
     function loadCompaniesDataAndInit() {
-      google.script.run
+      portalRun()
         .withSuccessHandler(comps => {
           globalCompanies = comps || [];
           companiesMapByName = {};
@@ -725,7 +767,7 @@ IBAN / SWIFT
       btn.disabled = true;
       statusMsg.textContent = 'Создание тикета...';
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           btn.disabled = false;
           statusMsg.innerHTML = `<span style="color:#2e7d32; font-weight:600;">Тикет ${escapeHtml(res.itemId)} создан и отправлен оператору.</span>`;
@@ -770,7 +812,7 @@ IBAN / SWIFT
       btn.disabled = true;
       statusMsg.textContent = 'Отправка...';
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           btn.disabled = false;
           statusMsg.innerHTML = `<span style="color:#2e7d32; font-weight:600;">Опубликовано для ${res.recipientsCount} активных оператор(ов).</span>`;
@@ -821,7 +863,7 @@ IBAN / SWIFT
     }
 
     function loadManagerTicketsDashboard() {
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           mgrTicketsData = (res && Array.isArray(res.tickets)) ? res.tickets : [];
           mgrNewsData = (res && Array.isArray(res.news)) ? res.news : [];
@@ -988,7 +1030,7 @@ IBAN / SWIFT
       modal.style.display = 'flex';
       bodyEl.innerHTML = '<div style="font-size:13px; color:#666;">Загрузка...</div>';
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(item => {
           if (!item) {
             bodyEl.innerHTML = `
@@ -1085,7 +1127,7 @@ IBAN / SWIFT
       const text = input ? input.value.trim() : '';
       if (!text) return;
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(() => {
           openTicketDetailModal(modalRootItemId);
           loadManagerTicketsDashboard();
@@ -1143,7 +1185,7 @@ IBAN / SWIFT
       const text = textarea ? textarea.value.trim() : '';
       if (!text) return;
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(() => {
           openTicketDetailModal(itemId);
           loadManagerTicketsDashboard();
@@ -1158,7 +1200,7 @@ IBAN / SWIFT
     }
 
     function closeMgrTicketFromModal(itemId) {
-      google.script.run
+      portalRun()
         .withSuccessHandler(() => {
           openTicketDetailModal(itemId);
           loadManagerTicketsDashboard();
@@ -1172,10 +1214,11 @@ IBAN / SWIFT
 
     function escapeHtml(str) {
       return String(str || '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function linkifyEscaped(raw) {
@@ -1221,7 +1264,7 @@ IBAN / SWIFT
       if (!container) return;
       container.innerHTML = '<div style="font-size:12px; color:#777;">Загрузка компаний...</div>';
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(comps => {
           globalCompanies = comps || [];
           companiesMapByName = {};
@@ -1394,7 +1437,7 @@ IBAN / SWIFT
         items: itemsList
       };
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           if (res && (res.success || res.payoutId)) {
             managerInvoicesState[compName] = {
@@ -1426,7 +1469,7 @@ IBAN / SWIFT
         }
       }
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           if (res && res.success === false) {
             alert('Ошибка обновления даты: ' + res.error);
@@ -1440,7 +1483,7 @@ IBAN / SWIFT
 
     function deleteManagerInvoice(compName, payoutId) {
       if (confirm('Удалить менеджерский инвойс ' + payoutId + '?')) {
-        google.script.run.withSuccessHandler(res => {
+        portalRun().withSuccessHandler(res => {
           if (res && res.success) {
             managerInvoicesState[compName] = { isIssued: false, payoutId: '', paymentDate: '' };
             recalcStatsAndUI();
@@ -1463,7 +1506,7 @@ IBAN / SWIFT
       const filterSelectEl = document.getElementById('filterInvoiceFrom');
       const filterVal = filterSelectEl ? filterSelectEl.value : 'ALL';
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(data => {
           if (!data || !data.operators) {
             container.innerHTML = '<div style="font-size:12px; color:#777;">Нет данных</div>';
@@ -1744,7 +1787,7 @@ IBAN / SWIFT
     }
 
     function loadRateTypes_(after) {
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           rateTypesGlobal = (res && Array.isArray(res.types)) ? res.types : [];
           rateTypesUnknown_ = (res && Array.isArray(res.unknown)) ? res.unknown : [];
@@ -1892,7 +1935,7 @@ IBAN / SWIFT
       if (old && old.kind !== payload.kind && usage > 0) {
         if (!confirm('Сменить вид у «' + oldName + '» (' + usage + ' записей)? От вида зависит, кто считается активным и где метка «Тр».')) return;
       }
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           if (!res || !res.success) { alert('Ошибка: ' + ((res && res.error) || 'не удалось сохранить')); return; }
           closeRateTypeModal();
@@ -1947,7 +1990,7 @@ IBAN / SWIFT
         payload.accountNo = op.accountNo || '';   
       }
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           if (res && res.success && res.url) {
             window.open(res.url, '_blank');
@@ -1976,7 +2019,7 @@ IBAN / SWIFT
 
       document.getElementById('modalTitle').textContent = '📅 Учет часов (' + currentEditingMonth + ')' + (isIssued ? ' [ЗАМОРОЖЕНО]' : '');
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(logs => {
           tempOperatorLogs = logs ? {...logs} : {};
           renderCalendarGrid(currentEditingMonth, isIssued);
@@ -2120,7 +2163,7 @@ IBAN / SWIFT
 
     function closeCalendarModal() {
       const opIdToUpdate = activeOperatorId;
-      google.script.run.withSuccessHandler(() => {
+      portalRun().withSuccessHandler(() => {
         document.getElementById('calendarModal').style.display = 'none';
         selectedDays = [];
         
@@ -2134,7 +2177,7 @@ IBAN / SWIFT
     function refreshSingleOperatorCard(opId) {
       const month = currentEditingMonth || document.getElementById('reportMonth').value;
       
-      google.script.run.withSuccessHandler(data => {
+      portalRun().withSuccessHandler(data => {
         if (!data || !data.operators) return;
         
         let updatedOp = data.operators.find(o => String(o.id).trim() === String(opId).trim());
@@ -2209,6 +2252,7 @@ IBAN / SWIFT
     }
 
     function openOpModal(opId) {
+      if (!portalCan_('team')) return; // карточка оператора относится к разделу «Команда»
       const targetId = opId !== undefined && opId !== null ? String(opId).trim() : '';
       let op = operatorsMap[targetId];
 
@@ -2255,6 +2299,7 @@ IBAN / SWIFT
         document.getElementById('operatorRatesList').innerHTML = '<span style="color: #999;">Сначала сохраните оператора</span>';
         document.getElementById('operatorFilesList').innerHTML = '<span style="color: #999;">Сначала сохраните оператора</span>';
       }
+      portalLoadHistory_(document.getElementById('opId').value);
       document.getElementById('opModal').style.display = 'flex';
     }
 
@@ -2273,7 +2318,7 @@ IBAN / SWIFT
     function loadOperatorRates(opId, isIssued) {
       const container = document.getElementById('operatorRatesList');
       container.innerHTML = 'Загрузка ставок...';
-      google.script.run.withSuccessHandler(rates => {
+      portalRun().withSuccessHandler(rates => {
         if (!rates || rates.length === 0) {
           container.innerHTML = '<div style="color: #888; font-style: italic;">Нет ставок</div>';
           return;
@@ -2339,7 +2384,7 @@ IBAN / SWIFT
         startDate: document.getElementById('rateStartDate').value
       };
 
-      google.script.run.withSuccessHandler(res => {
+      portalRun().withSuccessHandler(res => {
         if (res && res.success) { 
           closeRateModal(); 
           let op = operatorsMap[opId];
@@ -2347,7 +2392,7 @@ IBAN / SWIFT
           
           const monthInput = document.getElementById('reportMonth');
           const month = monthInput ? monthInput.value : new Date().toISOString().slice(0, 7);
-          google.script.run.withSuccessHandler(data => {
+          portalRun().withSuccessHandler(data => {
             if (data && data.operators) {
               currentOperators = Array.isArray(data.operators) ? data.operators : [];
               allOperatorsGlobal = Array.isArray(data.allOperators) ? data.allOperators : currentOperators;
@@ -2369,13 +2414,13 @@ IBAN / SWIFT
     function deleteOperatorRate(rateId) {
       if (confirm('Удалить ставку?')) {
         const opId = document.getElementById('opId').value;
-        google.script.run.withSuccessHandler(() => {
+        portalRun().withSuccessHandler(() => {
           let op = operatorsMap[opId];
           loadOperatorRates(opId, op ? op.isIssued : false);
           
           const monthInput = document.getElementById('reportMonth');
           const month = monthInput ? monthInput.value : new Date().toISOString().slice(0, 7);
-          google.script.run.withSuccessHandler(data => {
+          portalRun().withSuccessHandler(data => {
             if (data && data.operators) {
               currentOperators = Array.isArray(data.operators) ? data.operators : [];
               allOperatorsGlobal = Array.isArray(data.allOperators) ? data.allOperators : currentOperators;
@@ -2409,7 +2454,7 @@ IBAN / SWIFT
         }]
       };
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           if (res && (res.success || res.payoutId)) {
             op.isIssued = true;
@@ -2456,7 +2501,7 @@ IBAN / SWIFT
 
       recalcStatsAndUI();
 
-      google.script.run
+      portalRun()
         .withSuccessHandler(res => {
           if (res && res.success === false) {
             alert('Ошибка обновления даты: ' + res.error);
@@ -2470,7 +2515,7 @@ IBAN / SWIFT
 
     function deleteInvoice(opId, payoutId) {
       if (confirm('Удалить инвойс ' + payoutId + '? Часы оператора снова станут доступны для редактирования.')) {
-        google.script.run.withSuccessHandler(res => {
+        portalRun().withSuccessHandler(res => {
           if (res && res.success) {
             let op = operatorsMap[opId];
             if (op) {
@@ -2503,7 +2548,7 @@ IBAN / SWIFT
     function loadOperatorDocuments(opId) {
       const container = document.getElementById('operatorFilesList');
       container.innerHTML = 'Загрузка документов...';
-      google.script.run.withSuccessHandler(files => {
+      portalRun().withSuccessHandler(files => {
         if (!files || files.length === 0) {
           container.innerHTML = '<div style="color: #888; font-style: italic;">Нет документов</div>';
           return;
@@ -2534,7 +2579,7 @@ IBAN / SWIFT
       
       const reader = new FileReader();
       reader.onload = function(e) {
-        google.script.run.withSuccessHandler(res => {
+        portalRun().withSuccessHandler(res => {
           if (res.duplicate && !forceOverwrite) {
             if (confirm('Заменить существующий файл?')) processAndUploadFile(true);
             return;
@@ -2556,7 +2601,7 @@ IBAN / SWIFT
 
     function deleteDocument(fileId) {
       if (confirm('Удалить документ?')) {
-        google.script.run.withSuccessHandler(() => {
+        portalRun().withSuccessHandler(() => {
           loadOperatorDocuments(document.getElementById('opId').value);
           loadOperatorsLogs();
         }).deleteDocument(fileId);
@@ -2585,7 +2630,7 @@ IBAN / SWIFT
       };
       if(!opData.name) { alert('Заполните ФИО!'); return; }
 
-      google.script.run.withSuccessHandler(res => {
+      portalRun().withSuccessHandler(res => {
         alert('Сохранено!');
         closeOpModal();
         
@@ -2639,7 +2684,7 @@ IBAN / SWIFT
         details: document.getElementById('compDetails').value
       };
       if(!compData.name) { alert('Введите название!'); return; }
-      google.script.run.withSuccessHandler(() => {
+      portalRun().withSuccessHandler(() => {
         alert('Сохранено!');
         closeCompModal();
         loadCompaniesView();
@@ -2648,6 +2693,7 @@ IBAN / SWIFT
     }
   </script>
   <?!= HtmlService.createHtmlOutputFromFile('TrainingDashboard').getContent(); ?>
-  <?!= HtmlService.createHtmlOutputFromFile('ManagerGuide').getContent(); ?>
+  <div class="view" id="view-guide"></div>
+  <?!= HtmlService.createHtmlOutputFromFile('PortalLogin').getContent(); ?>
 </body>
 </html>

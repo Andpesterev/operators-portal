@@ -1,4 +1,5 @@
 function findOperatorByTelegram(tgId, tgUsername) {
+  portal_guard_();
   const operators = getOperators() || [];
 
   if (tgId) {
@@ -61,18 +62,6 @@ function findOperatorById_(operatorId) {
   return null;
 }
 
-function resolveOperatorFromParams_(e) {
-  const params = (e && e.parameter) ? e.parameter : {};
-  const paramOpId = params.operatorId ? String(params.operatorId).trim() : '';
-  if (paramOpId) {
-    const byId = findOperatorById_(paramOpId);
-    if (byId) return byId;
-  }
-  const tgId = params.tgId ? String(params.tgId).trim() : '';
-  const tgUsername = params.tgUsername ? String(params.tgUsername).trim() : '';
-  return findOperatorByTelegram(tgId, tgUsername);
-}
-
 function sanitizeOperatorProfile(op) {
   return {
     id: op.id || '',
@@ -129,6 +118,7 @@ function getOperatorRequestsForMonth_(ss, operatorId, monthStr) {
 }
 
 function buildOperatorCalendar(operator, targetMonth) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName('Work_Logs');
   const opId = String(operator.id || '').trim();
@@ -140,8 +130,7 @@ function buildOperatorCalendar(operator, targetMonth) {
       data.shift();
       data.forEach(r => {
         const rOpId = String(r[1] || '').trim();
-        const rMonth = normalizeMonth(r[2]);
-        if (rOpId === opId && rMonth === targetMonth) {
+        if (rOpId === opId && normalizeMonth(r[2]) === targetMonth) {
           let rawDate = r[3];
           let dateStr = '';
           if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {

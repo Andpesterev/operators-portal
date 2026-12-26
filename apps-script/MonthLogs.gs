@@ -1,4 +1,5 @@
 function getAppData(month) {
+  portal_guard_();
   try {
     const targetMonth = normalizeMonth(month || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM"));
     let operators = getOperators() || [];
@@ -218,6 +219,7 @@ function getAppData(month) {
 }
 
 function getOperatorMonthLogs(operatorId, month) {
+  portal_guard_();
   try {
     const targetMonth = normalizeMonth(month);
     const ss = getSS();
@@ -257,6 +259,7 @@ function getOperatorMonthLogs(operatorId, month) {
 }
 
 function saveMonthLogs(operatorId, month, logsMap) {
+  portal_guard_();
   try {
     const targetMonth = normalizeMonth(month);
     const ss = getSS();
@@ -268,6 +271,7 @@ function saveMonthLogs(operatorId, month, logsMap) {
     
     let data = sheet.getDataRange().getValues();
     let rowsToDelete = [];
+    let hoursBefore = changeLog_safe_(() => changeLog_hoursByDate_(data, operatorId));
     
     if (data && data.length > 1) {
       for (let i = data.length - 1; i >= 1; i--) {
@@ -291,6 +295,14 @@ function saveMonthLogs(operatorId, month, logsMap) {
     if (newRows.length > 0) {
       sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, newRows[0].length).setValues(newRows);
     }
+
+    // Журнал изменений: только дни этого месяца, где часы стали другими
+    if (hoursBefore) {
+      let hoursAfter = {}, notes = {}, dates = {};
+      newRows.forEach(r => { hoursAfter[r[3]] = r[4]; notes[r[3]] = r[5]; dates[r[3]] = true; });
+      Object.keys(hoursBefore).forEach(d => { if (d.indexOf(targetMonth) === 0) dates[d] = true; });
+      changeLog_hours_(operatorId, hoursBefore, hoursAfter, Object.keys(dates), notes);
+    }
     return true;
   } catch(e) {
     throw new Error(e.message);
@@ -298,6 +310,7 @@ function saveMonthLogs(operatorId, month, logsMap) {
 }
 
 function getOperatorFiles(operatorId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Files');
@@ -326,6 +339,7 @@ function getOperatorFiles(operatorId) {
 }
 
 function uploadOperatorDocument(payload) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Files');
@@ -382,6 +396,7 @@ function uploadOperatorDocument(payload) {
 }
 
 function deleteDocument(fileId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Files');
