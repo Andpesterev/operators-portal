@@ -17,6 +17,7 @@ const TRAINING_LESSON_CHECKS = ['confirm', 'quiz'];
 const TRAINING_LESSON_STATUSES = ['draft', 'published'];
 
 function training_admin_listLessons() {
+  portal_guard_();
   const data = training_readSheet_(training_getSS_(), TRAINING_SHEETS.LESSONS);
   const lessons = data.rows
     .filter(function (r) { return String(r.LessonId || '').trim(); })
@@ -56,6 +57,7 @@ function training_admin_listLessons() {
 }
 
 function training_admin_saveLesson(input) {
+  portal_guard_();
   const l = input || {};
   const title = String(l.title || '').trim();
   const module = String(l.module || '').trim();
@@ -132,6 +134,7 @@ function training_admin_newId_(rows) {
 /* ------------------------------------------------------------------ access to courses */
 
 function training_admin_getAccess() {
+  portal_guard_();
   const lessonsData = training_readSheet_(training_getSS_(), TRAINING_SHEETS.LESSONS);
   const courses = [];
   lessonsData.rows.forEach(function (r) {
@@ -155,6 +158,7 @@ function training_admin_getAccess() {
 }
 
 function training_admin_setAccess(operatorId, course, on) {
+  portal_guard_();
   operatorId = String(operatorId || '').trim();
   course = String(course || '').trim();
   if (!operatorId || !course) throw new Error('operatorId and course are required');
@@ -188,6 +192,7 @@ function training_admin_setAccess(operatorId, course, on) {
  * Rows are added in one batch; removal deletes rows from the bottom. Progress and quiz results are kept.
  */
 function training_admin_setAccessBulk(operatorIds, courses, on) {
+  portal_guard_();
   const ids = (operatorIds || []).map(function (x) { return String(x || '').trim(); }).filter(String);
   const list = (courses || []).map(function (x) { return String(x || '').trim(); }).filter(String);
   if (!ids.length || !list.length) throw new Error('Выберите людей и курс');
@@ -234,6 +239,7 @@ function training_admin_setAccessBulk(operatorIds, courses, on) {
 
 /** Adds an "unlock" row to Training_QuizResults: attempts are counted again from zero after it. */
 function training_admin_unlockQuiz(tgId, lessonId, personName) {
+  portal_guard_();
   tgId = String(tgId || '').trim();
   lessonId = String(lessonId || '').trim();
   if (!tgId || !lessonId) throw new Error('tgId and lessonId are required');

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Info</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; margin: 0; padding: 12px; color: #333; }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  .back { display: inline-block; margin-bottom: 8px; color: #4A52F6; font-weight: 600; font-size: 13px; text-decoration: none; }
+  h1 { font-size: 20px; margin: 2px 0 12px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #777; margin: 18px 4px 6px; }
+  .list { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); overflow: hidden; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #eef0f3; color: inherit; text-decoration: none; cursor: pointer; }
+  .item:last-child { border-bottom: none; }
+  .item:active { background: #f4f6f8; }
+  .icon { font-size: 22px; width: 28px; text-align: center; flex: none; }
+  .title { font-weight: 600; font-size: 14px; }
+  .sub { font-size: 11px; color: #888; margin-top: 2px; }
+  .chev { margin-left: auto; color: #bbb; font-size: 18px; }
+  .msg { font-size: 13px; color: #777; padding: 14px; text-align: center; }
+  .err { color: #c62828; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← Back</a>
+  <h1>ℹ️ Info</h1>
+
+  <div class="list">
+    <a class="item" href="help.html">
+      <span class="icon">📖</span>
+      <div><div class="title">How to use the app</div><div class="sub">Инструкция оператора</div></div>
+      <span class="chev">›</span>
+    </a>
+  </div>
+
+  <h2>Documents</h2>
+  <div id="docs"><div class="msg">Loading…</div></div>
+</div>
+
+<script>
+  // Тот же адрес, что TRAINING_API_URL в training.html (рабочее развёртывание @209).
+  const INFO_API_URL = 'https://script.google.com/macros/s/AKfycbycxV1B_IVQDl5dyEKqSFYhrWh1TYBw7wYmNtY8djyNfogep-WAk1EaDgyAlRGDcE4nZg/exec';
+
+  const app = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (app) { app.ready(); app.expand(); }
+  const box = document.getElementById('docs');
+  const ICONS = { pdf: '📄', image: '🖼️', doc: '📝', sheet: '📊', file: '📎' };
+
+  function msg(text, isErr) {
+    box.replaceChildren();
+    const d = document.createElement('div');
+    d.className = 'msg' + (isErr ? ' err' : '');
+    d.textContent = text;
+    box.appendChild(d);
+  }
+
+  function openDoc(url) {
+    if (!/^https:\/\//.test(url)) return;
+    if (app && app.openLink) app.openLink(url); else window.open(url, '_blank', 'noopener');
+  }
+
+  function render(groups) {
+    box.replaceChildren();
+    if (!groups.length) { msg('No documents yet.'); return; }
+    groups.forEach(function (g) {
+      if (g.title) {
+        const h = document.createElement('h2');
+        h.textContent = g.title;
+        box.appendChild(h);
+      }
+      const list = document.createElement('div');
+      list.className = 'list';
+      g.docs.forEach(function (d) {
+        const a = document.createElement('a');
+        a.className = 'item';
+        a.href = '#';
+        a.addEventListener('click', function (e) { e.preventDefault(); openDoc(d.url); });
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = ICONS[d.type] || ICONS.file;
+        const text = document.createElement('div');
+        const t = document.createElement('div');
+        t.className = 'title';
+        t.textContent = d.title;
+        const s = document.createElement('div');
+        s.className = 'sub';
+        s.textContent = 'Updated ' + d.updated;
+        text.append(t, s);
+        const chev = document.createElement('span');
+        chev.className = 'chev';
+        chev.textContent = '›';
+        a.append(icon, text, chev);
+        list.appendChild(a);
+      });
+      box.appendChild(list);
+    });
+  }
+
+  const initData = app ? (app.initData || '') : '';
+  if (!initData) {
+    msg('Please open this page from the Telegram bot.', true);
+  } else {
+    fetch(INFO_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'info_list', initData: initData })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) render(d.groups || []);
+        else msg((d && d.error) || 'Request failed', true);
+      })
+      .catch(function () { msg('Network error. Try again later.', true); });
+  }
+</script>
+</body>
+</html>
