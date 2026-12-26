@@ -1,4 +1,5 @@
 function getCompanies() {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Companies');
@@ -37,6 +38,7 @@ function getCompanies() {
 }
 
 function addCompany(compData) {
+  portal_guard_();
   const ss = getSS();
   let sheet = ss.getSheetByName('Companies');
   if (!sheet) {
@@ -74,6 +76,7 @@ function addCompany(compData) {
 }
 
 function getOperatorRates(operatorId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Rates');
@@ -130,6 +133,7 @@ function getOperatorRates(operatorId) {
 }
 
 function saveOperatorRate(rateData) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Rates');
@@ -162,11 +166,13 @@ function saveOperatorRate(rateData) {
       }
     }
     const rowValues = [rateId, operatorId, startDate, rateAmount, rateType];
+    const ratesBefore = getOperatorRates(operatorId);
     if (foundRow > -1) {
       sheet.getRange(foundRow, 1, 1, 5).setValues([rowValues]);
     } else {
       sheet.appendRow(rowValues);
     }
+    changeLog_rateSaved_(operatorId, ratesBefore, { rateId: rateId, startDate: startDate, rateAmount: rateAmount, rateType: rateType });
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
@@ -174,6 +180,7 @@ function saveOperatorRate(rateData) {
 }
 
 function deleteOperatorRate(rateId) {
+  portal_guard_();
   try {
     const ss = getSS();
     let sheet = ss.getSheetByName('Operator_Rates');
@@ -181,7 +188,10 @@ function deleteOperatorRate(rateId) {
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][0]).trim() === String(rateId).trim()) {
+        const ratesBefore = getOperatorRates(data[i][1]);
         sheet.deleteRow(i + 1);
+        const deleted = ratesBefore.find(r => r.rateId === String(rateId).trim());
+        if (deleted) changeLog_rateDeleted_(deleted, ratesBefore.filter(r => r !== deleted));
         return true;
       }
     }
@@ -209,6 +219,7 @@ function getRateForDate(operatorRates, dateStr) {
 }
 
 function getOperators() {
+  portal_guard_();
   const ss = getSS();
   let sheet = ss.getSheetByName('Operators');
   if (!sheet) throw new Error("Лист Operators не найден!");
@@ -285,6 +296,7 @@ function getOperators() {
 }
 
 function saveOperator(opData) {
+  portal_guard_();
   let ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName("Operators");
   if (!sheet) {
@@ -340,6 +352,11 @@ function saveOperator(opData) {
     opData.roleType || "operator"       // V: roleType (Manager / Operator)
   ];
 
+  // Прежние значения для журнала изменений (Change_Log)
+  let oldRow = targetRow !== -1 ? data[targetRow - 1] : null;
+  let oldLangIdx = findLanguagesCol_(data[0]);
+  let oldLanguages = oldRow && oldLangIdx > -1 ? oldRow[oldLangIdx] : '';
+
   if (targetRow !== -1) {
     sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
   } else {
@@ -353,6 +370,8 @@ function saveOperator(opData) {
     let langCol = getOrCreateLanguagesCol_(sheet, rowValues.length);
     sheet.getRange(rowNum, langCol).setValue(normalizeLanguages_(opData.languages).join(', '));
   }
+
+  changeLog_profile_(opId, oldRow, rowValues, oldLanguages, opData.languages);
 
   return { success: true, id: opId };
 }

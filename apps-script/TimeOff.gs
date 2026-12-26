@@ -4,6 +4,7 @@ const OPERATORS_SHEET_NAME = 'Operators';
 
 
 function doPost(e) {
+  portal_setSystemActor_(); // mini app и бот проверяются ниже, вход в портал им не нужен
   try {
     const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '';
     if (!rawBody) {
@@ -14,6 +15,9 @@ function doPost(e) {
 
     // 1. Telegram Bot API Webhook (Tickets/News callbacks & replies first, then Time-Off)
     if (data.update_id !== undefined || data.callback_query || data.message) {
+      if (!botWebhook_isFromTelegram_(e)) {
+        return jsonResponse({ ok: false, error: 'Forbidden' });
+      }
       if (typeof handleTicketsTelegramUpdate === 'function' && handleTicketsTelegramUpdate(data)) {
         return jsonResponse({ ok: true });
       }
@@ -21,31 +25,19 @@ function doPost(e) {
       return jsonResponse({ ok: true });
     }
 
-    // 2. Time-Off actions from Mini App
-    if (data.action === 'submitTimeOffRequest') {
-      return jsonResponse(createTimeOffRequest(data));
-    }
-
-    if (data.action === 'cancelTimeOffRequest') {
-      return jsonResponse(cancelTimeOffRequest(data));
-    }
-
-    // 3. Tickets & News actions from Mini App
-    if (data.action === 'createTicket') {
-      return jsonResponse(createOperatorTicket(data));
-    }
-
-    if (data.action === 'replyTicketOrNews') {
-      return jsonResponse(replyToTicketOrNews(data));
-    }
-
-    if (data.action === 'closeTicketOrNews') {
-      return jsonResponse(closeTicketOrNews(data));
+    // 2. Mini App: calendar, time-off, tickets and news. The caller is identified by the Telegram signature (MiniApp.gs)
+    if (miniApp_isAction_(data.action)) {
+      return jsonResponse(miniApp_handleRequest_(data));
     }
 
     // Training module
     if (String(data.action || '').indexOf('training_') === 0) {
       return jsonResponse(training_handleRequest(data));
+    }
+
+    // Info section (documents from Google Drive)
+    if (String(data.action || '').indexOf('info_') === 0) {
+      return jsonResponse(info_handleRequest(data));
     }
 
     return jsonResponse({ ok: false, error: 'Unknown action' });
@@ -56,6 +48,7 @@ function doPost(e) {
 }
 
 function createTimeOffRequest(payload) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(TIMEOFF_SHEET_NAME);
   if (!sheet) {
@@ -118,6 +111,8 @@ function createTimeOffRequest(payload) {
     ]);
   });
 
+  changeLog_timeOff_(opId, sortedDays, '', 'Pending', 'Operator');
+
   const sentInfo = notifyManagerAboutRequest(requestId, opName, opId, sortedDays, commonNote);
   if (sentInfo && sentInfo.chatId && sentInfo.messageId) {
     const lastRow = sheet.getLastRow();
@@ -136,6 +131,7 @@ function createTimeOffRequest(payload) {
 }
 
 function cancelTimeOffRequest(payload) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(TIMEOFF_SHEET_NAME);
   if (!sheet) {
@@ -163,6 +159,7 @@ function cancelTimeOffRequest(payload) {
   const data = sheet.getDataRange().getValues();
   const matchingRows = [];
   const cancelledDates = [];
+  const cancelledDays = [];
   let mgrChatId = '';
   let mgrMsgId = '';
 
@@ -186,6 +183,7 @@ function cancelTimeOffRequest(payload) {
 
     matchingRows.push(i + 1);
     cancelledDates.push(`${dateStr} (${Number(row[4] || 0)}h)`);
+    cancelledDays.push({ date: dateStr, note: String(row[5] || '').trim() });
     if (!mgrChatId && row[12]) mgrChatId = String(row[12]).trim();
     if (!mgrMsgId && row[13]) mgrMsgId = String(row[13]).trim();
   }
@@ -199,6 +197,7 @@ function cancelTimeOffRequest(payload) {
     sheet.getRange(rowIdx, 8).setValue('Cancelled');
     sheet.getRange(rowIdx, 11).setValue(nowStr);
   });
+  changeLog_timeOff_(operator.id, cancelledDays, 'Pending', 'Cancelled', 'Operator');
 
   if (mgrChatId && mgrMsgId) {
     const updatedText =
@@ -217,6 +216,7 @@ function cancelTimeOffRequest(payload) {
 }
 
 function notifyManagerAboutRequest(requestId, opName, opId, daysList, commonNote) {
+  portal_guard_();
   const manager = findManagerOperator();
   if (!manager || !manager.telegram) {
     Logger.log('Manager with Telegram ID not found');
@@ -266,6 +266,7 @@ function notifyManagerAboutRequest(requestId, opName, opId, daysList, commonNote
 }
 
 function handleTelegramWebhook(update) {
+  portal_guard_();
   if (!update.callback_query) return;
 
   const cq = update.callback_query;
@@ -273,6 +274,10 @@ function handleTelegramWebhook(update) {
   const messageId = cq.message ? cq.message.message_id : null;
   const dataStr = String(cq.data || '');
 
+  if (!botWebhook_isManager_(cq.from)) {
+    answerCallbackQuery(cq.id, 'Only the manager can do this');
+    return;
+  }
   answerCallbackQuery(cq.id, 'Done');
 
   const parts = dataStr.split(':');
@@ -295,6 +300,7 @@ function handleTelegramWebhook(update) {
 }
 
 function finalizeTimeOffRequest(requestId, decision, managerComment) {
+  portal_guard_();
   const ss = getSS();
   const reqSheet = ss.getSheetByName(TIMEOFF_SHEET_NAME);
   if (!reqSheet) {
@@ -339,6 +345,10 @@ function finalizeTimeOffRequest(requestId, decision, managerComment) {
   }
 
   const requestedDatesList = [];
+  const requestOperatorId = matchedRows[0].operatorId;
+  const hoursBefore = decision === 'Approved' && workLogsSheet
+    ? changeLog_safe_(() => changeLog_hoursByDate_(workLogsSheet.getDataRange().getValues(), requestOperatorId))
+    : null;
 
   matchedRows.forEach(item => {
     requestedDatesList.push(`${item.date} (${item.hours}h)`);
@@ -361,6 +371,14 @@ function finalizeTimeOffRequest(requestId, decision, managerComment) {
     reqSheet.getRange(item.rowIndex, 11).setValue(nowStr);
   });
 
+  changeLog_timeOff_(requestOperatorId, matchedRows, 'Pending', decision, 'Manager');
+  if (hoursBefore) {
+    const hoursAfter = {};
+    const notes = {};
+    matchedRows.forEach(item => { hoursAfter[item.date] = item.hours; notes[item.date] = 'Time off approved'; });
+    changeLog_hours_(requestOperatorId, hoursBefore, hoursAfter, Object.keys(hoursAfter), notes);
+  }
+
   if (operatorTgId) {
     const statusText = decision === 'Approved'
       ? 'Your time-off request was approved'
@@ -371,6 +389,7 @@ function finalizeTimeOffRequest(requestId, decision, managerComment) {
 }
 
 function findManagerOperator() {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(OPERATORS_SHEET_NAME);
   if (!sheet) return null;
@@ -398,6 +417,7 @@ function findManagerOperator() {
 }
 
 function findOperatorByTelegramFallback(tgId, tgUsername) {
+  portal_guard_();
   const ss = getSS();
   const sheet = ss.getSheetByName(OPERATORS_SHEET_NAME);
   if (!sheet) return null;
@@ -425,6 +445,7 @@ function findOperatorByTelegramFallback(tgId, tgUsername) {
 }
 
 function getWebAppUrl() {
+  portal_guard_();
   const propUrl = PropertiesService.getScriptProperties().getProperty('WEB_APP_URL');
   const url = propUrl ? String(propUrl).trim() : '';
   if (!url) {
@@ -434,12 +455,14 @@ function getWebAppUrl() {
 }
 
 function getBotToken() {
+  portal_guard_();
   const token = PropertiesService.getScriptProperties().getProperty('TELEGRAM_BOT_TOKEN');
   if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not set in Script Properties');
   return token.trim();
 }
 
 function sendTelegramMessage(chatId, text, replyMarkup) {
+  portal_guard_();
   const token = getBotToken();
   const payload = {
     chat_id: chatId,
@@ -463,6 +486,7 @@ function sendTelegramMessage(chatId, text, replyMarkup) {
 }
 
 function answerCallbackQuery(callbackQueryId, text) {
+  portal_guard_();
   const token = getBotToken();
   UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
     method: 'post',
@@ -476,6 +500,7 @@ function answerCallbackQuery(callbackQueryId, text) {
 }
 
 function editTelegramMessageText(chatId, messageId, newText, replyMarkup) {
+  portal_guard_();
   const token = getBotToken();
   const payload = {
     chat_id: chatId,

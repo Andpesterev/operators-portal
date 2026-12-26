@@ -235,7 +235,7 @@
           b.type = 'button';
           b.addEventListener('click', function () {
             b.disabled = true;
-            google.script.run
+            portalRun()
               .withSuccessHandler(load)
               .withFailureHandler(function (err) { b.disabled = false; alert(errText(err)); })
               .training_admin_unlockQuiz(p.tgId, q.lessonId, p.name);
@@ -286,7 +286,7 @@
 
     function load() {
       f('trStatus').textContent = 'Загрузка…';
-      google.script.run
+      portalRun()
         .withSuccessHandler(render)
         .withFailureHandler(function (err) { f('trStatus').textContent = 'Ошибка: ' + errText(err); })
         .training_getDashboard();
@@ -366,7 +366,7 @@
       const courses = course === ALL_COURSES ? accessData.courses.slice() : [course];
       const btns = [f('trAccAssign'), f('trAccRemove')];
       btns.forEach(function (b) { b.disabled = true; });
-      google.script.run
+      portalRun()
         .withSuccessHandler(function (res) {
           btns.forEach(function (b) { b.disabled = false; });
           f('trAccError').textContent = '';
@@ -396,7 +396,7 @@
     f('trAccRemove').addEventListener('click', function () { accApply(false); });
 
     function loadAccess() {
-      google.script.run
+      portalRun()
         .withSuccessHandler(renderAccess)
         .withFailureHandler(function (err) { const b = f('trAccessBody'); b.replaceChildren(); emptyRow(b, 'Ошибка: ' + errText(err), 'tr-warn'); })
         .training_admin_getAccess();
@@ -434,7 +434,7 @@
     }
 
     function loadAdmin() {
-      google.script.run
+      portalRun()
         .withSuccessHandler(renderAdmin)
         .withFailureHandler(function (err) { const b = f('trAdminBody'); b.replaceChildren(); emptyRow(b, 'Ошибка: ' + errText(err), 'tr-warn'); })
         .training_admin_listLessons();
@@ -507,7 +507,7 @@
       };
       btn.disabled = true;
       f('trfError').textContent = '';
-      google.script.run
+      portalRun()
         .withSuccessHandler(function () { btn.disabled = false; closeForm(); loadAll(); })
         .withFailureHandler(function (err) { btn.disabled = false; f('trfError').textContent = errText(err); })
         .training_admin_saveLesson(lesson);
