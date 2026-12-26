@@ -15,6 +15,9 @@ function doPost(e) {
 
     // 1. Telegram Bot API Webhook (Tickets/News callbacks & replies first, then Time-Off)
     if (data.update_id !== undefined || data.callback_query || data.message) {
+      if (!botWebhook_isFromTelegram_(e)) {
+        return jsonResponse({ ok: false, error: 'Forbidden' });
+      }
       if (typeof handleTicketsTelegramUpdate === 'function' && handleTicketsTelegramUpdate(data)) {
         return jsonResponse({ ok: true });
       }
@@ -22,26 +25,9 @@ function doPost(e) {
       return jsonResponse({ ok: true });
     }
 
-    // 2. Time-Off actions from Mini App
-    if (data.action === 'submitTimeOffRequest') {
-      return jsonResponse(createTimeOffRequest(data));
-    }
-
-    if (data.action === 'cancelTimeOffRequest') {
-      return jsonResponse(cancelTimeOffRequest(data));
-    }
-
-    // 3. Tickets & News actions from Mini App
-    if (data.action === 'createTicket') {
-      return jsonResponse(createOperatorTicket(data));
-    }
-
-    if (data.action === 'replyTicketOrNews') {
-      return jsonResponse(replyToTicketOrNews(data));
-    }
-
-    if (data.action === 'closeTicketOrNews') {
-      return jsonResponse(closeTicketOrNews(data));
+    // 2. Mini App: calendar, time-off, tickets and news. The caller is identified by the Telegram signature (MiniApp.gs)
+    if (miniApp_isAction_(data.action)) {
+      return jsonResponse(miniApp_handleRequest_(data));
     }
 
     // Training module
@@ -288,6 +274,10 @@ function handleTelegramWebhook(update) {
   const messageId = cq.message ? cq.message.message_id : null;
   const dataStr = String(cq.data || '');
 
+  if (!botWebhook_isManager_(cq.from)) {
+    answerCallbackQuery(cq.id, 'Only the manager can do this');
+    return;
+  }
   answerCallbackQuery(cq.id, 'Done');
 
   const parts = dataStr.split(':');
