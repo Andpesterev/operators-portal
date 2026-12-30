@@ -19,7 +19,7 @@
 - Исправлено: в менеджерский инвойс попадали операторы без указанной компании; операторы с нулевой суммой теперь тоже не попадают. После правки часов суммы по компаниям обновляются сразу.
 - Уже выпущенные инвойсы не меняются, но суммы на экране за прошлые месяцы пересчитываются по новому правилу.
 - Проверка: `node tools/test-company-invoice.mjs`.
-- Файлы: `apps-script/MonthLogs.gs`, `apps-script/Payouts.gs`, `apps-script/PortalAuth.gs`, `apps-script/Index.html`, `apps-script/ManagerGuide.html`, `docs/manager-guide.md`; новый `tools/test-company-invoice.mjs`.
+- Файлы: `apps-script/MonthLogs.gs`, `apps-script/Payouts.gs`, `apps-script/PortalAuth.gs`, `apps-script/Index.html`, `apps-script/ManagerGuide.html`, `docs/manager-guide.md`, `README.md` (раздел «Счета компаниям и комиссия менеджера»); новый `tools/test-company-invoice.mjs`.
 
 ### 2026-12-24 · портал + бот · ВЫПУСК в рабочее @209 · версия 219 · Claude (с «да» Андрея)
 - Версия **219** «Bot webhook secret» на рабочем **@209** (была 218) и тестовом **@211**. Перед переключением выполнен `botWebhook_install`: адрес webhook = @209, секрет установлен.
