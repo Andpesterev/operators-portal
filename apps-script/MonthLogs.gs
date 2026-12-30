@@ -98,6 +98,7 @@ function getAppData(month) {
       let opLogs = logsMapByOp[opId] || {};
       let loggedHoursTotal = 0;
       let estPayout = 0;
+      let companyHours = 0; // часы, которые оплачивает компания
       let breakdownMap = {};
 
       for (let day = 1; day <= daysInMonth; day++) {
@@ -116,6 +117,11 @@ function getAppData(month) {
         let dayRate = defaultWorkingDays > 0 ? (rateInfo.amount / defaultWorkingDays / 8) : 0;
         let daySum = hoursForDay * dayRate;
         estPayout += daySum;
+        // Дни до оформления и после увольнения компании не выставляются; тренинг входит.
+        let dayKind = rateInfo.kind || getRateKind_(rateInfo.type);
+        if (op.ratesHistory && op.ratesHistory.length && dayKind !== 'terminated' && dayKind !== 'none') {
+          companyHours += hoursForDay;
+        }
 
         let groupKey = `${rateInfo.type}_${rateInfo.amount}`;
         if (!breakdownMap[groupKey]) {
@@ -144,8 +150,12 @@ function getAppData(month) {
         payout: Math.round(b.payout * 100) / 100
       }));
 
-      // Расчет комиссии менеджера (маржа)
-      let managerCommission = Math.max(0, op.estimatedPayout - valsRate);
+      // Счёт компании: ставка компании пропорционально отработанным часам, как заработок оператора
+      op.companyHours = companyHours;
+      op.companyAmount = totalNormHours > 0 ? Math.round(valsRate * companyHours / totalNormHours * 100) / 100 : 0;
+
+      // Комиссия менеджера: счёт компании минус заработок оператора
+      let managerCommission = Math.max(0, op.companyAmount - op.estimatedPayout);
       op.managerCommission = Math.round(managerCommission * 100) / 100;
     });
 

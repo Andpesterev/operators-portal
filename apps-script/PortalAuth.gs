@@ -122,7 +122,7 @@ function portal_getAppData_(month) {
   }
   if (team) keep = keep.concat(['email', 'emailWork', 'phone', 'whatsapp', 'telegram', 'emergency', 'files', 'isIssued']);
   if (accounting) {
-    keep = keep.concat(['normHours', 'loggedHours', 'estimatedPayout', 'rateBreakdown', 'valsRate', 'managerCommission',
+    keep = keep.concat(['normHours', 'loggedHours', 'estimatedPayout', 'rateBreakdown', 'valsRate', 'companyHours', 'companyAmount', 'managerCommission',
       'isIssued', 'paymentDate', 'payoutId']);
   }
   const strip = function (op) {
