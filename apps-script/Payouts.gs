@@ -87,30 +87,20 @@ function issueInvoice(payload) {
 
   let itemsToInsert = (payload.items && Array.isArray(payload.items)) ? payload.items : [];
 
-  // Если это менеджер и список items пустой, подтягиваем операторов и берем ПОЛНЫЙ Vals Rate компании за каждого
+  // Если это менеджер и список items пустой, берём операторов компании из «Учёта» и сумму по их отработанным часам
   if (isManager && itemsToInsert.length === 0 && payeeName && payload.month) {
     try {
       let appData = getAppData(payload.month);
-      let comps = getCompanies() || [];
-      
-      let compRatesMap = {};
-      comps.forEach(c => {
-        if (c && c.name) {
-          compRatesMap[String(c.name).trim().toLowerCase()] = Number(c.valsRate || 0);
-        }
-      });
-
       let targetCompName = String(payeeName).trim().toLowerCase();
-      let compValsRate = compRatesMap[targetCompName] || 0;
 
-      let sourceOps = (appData && appData.allOperators) ? appData.allOperators : (appData.operators || []);
+      let sourceOps = (appData && appData.operators) || [];
       sourceOps.forEach(op => {
         let opComp = String(op.company || '').trim().toLowerCase();
-        if (opComp === targetCompName) {
+        if (opComp === targetCompName && Number(op.companyAmount || 0) > 0) {
           itemsToInsert.push({
             operatorId: op.id || "",
             operatorName: op.name || "Operator",
-            amount: compValsRate, // Полный Vals Rate компании за оператора
+            amount: op.companyAmount, // Ставка компании × отработанные часы / норма
             itemType: "Manager Commission"
           });
         }
@@ -197,6 +187,7 @@ function issueInvoice(payload) {
     ]);
   });
 
+  totalAmount = Math.round(totalAmount * 100) / 100;
   let formattedDetails = detailsLines.join("\n");
 
   let fileId = "";

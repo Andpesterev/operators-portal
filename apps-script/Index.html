@@ -1347,6 +1347,14 @@ IBAN / SWIFT
       renderManagerInvoicesSection(filteredOps);
     }
 
+    /** Строка «Invoice To» в карточке оператора. Суммы считает сервер (getAppData). */
+    function companyInvoiceLine_(compName, op) {
+      let amount = Number(op.companyAmount || 0);
+      let diff = Math.max(0, amount - Number(op.estimatedPayout || 0));
+      return '🏢 Invoice To: <b>' + compName + '</b> (Ставка компании: ' + (op.valsRate || 0) + '$/мес — ' +
+        (op.companyHours || 0) + 'ч = <b>' + amount + '$</b> | Разница: <b style="color: #1b5e20;">+' + Math.round(diff * 100) / 100 + '$</b>)<br>';
+    }
+
     function renderManagerInvoicesSection(filteredOps) {
       const card = document.getElementById('managerInvoicesCard');
       const container = document.getElementById('managerInvoicesContainer');
@@ -1359,13 +1367,13 @@ IBAN / SWIFT
           if (!compGroups[compName]) {
             compGroups[compName] = { ops: [], totalCommission: 0, totalToInvoice: 0 };
           }
-          let compValsRate = companiesMapByName[compName.toLowerCase()] || 0;
+          let compAmount = Number(op.companyAmount || 0);
           let estPay = Number(op.estimatedPayout || 0);
-          let diff = Math.max(0, compValsRate - estPay);
+          let diff = Math.max(0, compAmount - estPay);
 
           compGroups[compName].ops.push(op);
           compGroups[compName].totalCommission += diff;
-          compGroups[compName].totalToInvoice += compValsRate;
+          compGroups[compName].totalToInvoice += compAmount;
         }
       });
 
@@ -1418,12 +1426,11 @@ IBAN / SWIFT
         let opComp = String(op.company || '').trim().toLowerCase();
         let targetComp = String(compName).trim().toLowerCase();
         
-        if (!opComp || opComp === targetComp) {
-          let compValsRate = companiesMapByName[targetComp] || 0;
+        if (opComp === targetComp && Number(op.companyAmount || 0) > 0) {
           itemsList.push({
             operatorId: op.id || "OP-" + Math.floor(Math.random() * 1000),
             operatorName: op.name || op.operatorName || "Operator",
-            amount: compValsRate,
+            amount: Number(op.companyAmount || 0),
             itemType: "Manager Commission",
             details: "Operator " + (op.name || op.operatorName || "")
           });
@@ -1582,9 +1589,7 @@ IBAN / SWIFT
               
               let invToDisplay = '';
               if (isToValid) {
-                let compValsRate = companiesMapByName[valTo.toLowerCase()] || 0;
-                let diff = Math.max(0, compValsRate - estPay);
-                invToDisplay = '🏢 Invoice To: <b>' + valTo + '</b> (Ставка компании: ' + compValsRate + '$ | Разница: <b style="color: #1b5e20;">+' + Math.round(diff * 100) / 100 + '$</b>)<br>';
+                invToDisplay = companyInvoiceLine_(valTo, op);
               }
 
               let invoiceActionHtml = renderOperatorInvoiceAction(op);
@@ -2218,9 +2223,7 @@ IBAN / SWIFT
         let invFromDisplay = isFromValid ? '🏢 Invoice From: <b>' + valFrom + '</b><br>' : '';
         let invToDisplay = '';
         if (isToValid) {
-          let compValsRate = companiesMapByName[valTo.toLowerCase()] || 0;
-          let diff = Math.max(0, compValsRate - estPay);
-          invToDisplay = '🏢 Invoice To: <b>' + valTo + '</b> (Ставка компании: ' + compValsRate + '$ | Разница: <b style="color: #1b5e20;">+' + Math.round(diff * 100) / 100 + '$</b>)<br>';
+          invToDisplay = companyInvoiceLine_(valTo, updatedOp);
         }
 
         let invoiceActionHtml = renderOperatorInvoiceAction(updatedOp);
@@ -2247,6 +2250,7 @@ IBAN / SWIFT
           rowElem.setAttribute('data-langs', getOpLangs_(updatedOp).join(','));
           applyLangFilterToLogs_();
         }
+        recalcStatsAndUI(); // счета компаний зависят от часов
 
       }).getAppData(month);
     }

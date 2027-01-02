@@ -56,6 +56,7 @@ export function makeServer() {
       ['NWS-1-01', 'NWS-1', 'news', '2026-12-01', '9', 'Maria Boss', '1', 'Anna Test', 'News', 'n', 'open', 'manager', '2026-12-01', '', ''],
       ['NWS-1-02', 'NWS-1', 'news', '2026-12-01', '9', 'Maria Boss', '2', 'Boris Test', 'News', 'n', 'open', 'manager', '2026-12-01', '', '']],
     Ticket_Messages: [['MessageId', 'ItemId', 'Type', 'SenderRole', 'SenderId', 'SenderName', 'Text', 'CreatedAt']],
+    Companies: [['CompanyID', 'CompanyName', 'Details', 'Type', 'ValsRate']],
     Payouts: [['PayoutID']], PayoutItems: [['ItemID']]
   };
   const tables = Object.fromEntries(Object.entries(sheets).map(([n, r]) => [n, makeSheet(n, r)]));
@@ -96,6 +97,7 @@ export function makeServer() {
   return {
     month, sheets, telegram, props, webhook,
     run: name => vm.runInContext(`${name}()`, ctx),
+    call(name, ...args) { ctx.__a = args; return vm.runInContext(`${name}(...__a)`, ctx); },
     post(body, parameter = {}) { ctx.__e = { parameter, postData: { contents: JSON.stringify(body) } }; return JSON.parse(vm.runInContext('doPost(__e)', ctx).text); },
     get(parameter) { ctx.__e = { parameter }; const r = vm.runInContext('doGet(__e)', ctx); return r.portalPage ? 'PORTAL_PAGE' : JSON.parse(r.text); }
   };
